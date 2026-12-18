@@ -21,7 +21,12 @@ for service in "${services[@]}"; do
   echo "Waiting for $service..."
   for _ in $(seq 1 36); do
     state="$(compose ps --format json "$service" 2>/dev/null | tr -d '\n')"
-    if printf '%s' "$state" | grep -q 'healthy'; then
+    if [[ "$service" == "beat" ]]; then
+      if compose ps --services --filter status=running | grep -qx "$service"; then
+        echo "INFRA|$service|running"
+        break
+      fi
+    elif printf '%s' "$state" | grep -q 'healthy'; then
       echo "INFRA|$service|healthy"
       break
     fi
@@ -32,8 +37,12 @@ for service in "${services[@]}"; do
     fi
     sleep 5
   done
-  state="$(compose ps --format json "$service" 2>/dev/null | tr -d '\n')"
-  printf '%s' "$state" | grep -q 'healthy' || { compose ps; echo "INFRA|$service|health-timeout" >&2; exit 1; }
+  if [[ "$service" == "beat" ]]; then
+    compose ps --services --filter status=running | grep -qx "$service" || { compose ps; echo "INFRA|$service|not-running" >&2; exit 1; }
+  else
+    state="$(compose ps --format json "$service" 2>/dev/null | tr -d '\n')"
+    printf '%s' "$state" | grep -q 'healthy' || { compose ps; echo "INFRA|$service|health-timeout" >&2; exit 1; }
+  fi
 done
 
 # PostgreSQL: write, restart the database container, and verify persistence.
@@ -80,7 +89,9 @@ echo 'INFRA|api|dependency-readiness-pass'
 curl --fail --silent --show-error http://127.0.0.1:13000/login >/dev/null
 echo 'INFRA|frontend|http-pass'
 
-# Worker and Beat are validated by their healthchecks; no task is submitted here so this remains deterministic.
+# Worker readiness is validated by its Celery ping healthcheck. Beat has no
+# Docker healthcheck in the production Compose contract, so require its process
+# container to remain running instead of waiting for a health state it cannot report.
 echo 'INFRA|worker|healthy'
-echo 'INFRA|beat|healthy'
+echo 'INFRA|beat|running'
 echo 'INFRA|lifecycle|PASS'

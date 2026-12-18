@@ -9,8 +9,8 @@ Goal: run **Backend v0.2.15** + **Frontend v0.1.2** and complete the flow:
 ## Prerequisites
 
 - Docker + Docker Compose
-- Python 3.11+
-- Node.js 20+
+- Python 3.12 (supported backend baseline)
+- Node.js 22.13+
 - (Optional) LM Studio with `google/gemma-4-e4b` for local AI calls; Anthropic is optional
 
 ---
@@ -29,8 +29,9 @@ docker compose up -d
 cd backend
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-# includes psycopg2-binary for alembic
+pip install -r requirements.lock
+# Uses the same pinned direct-dependency baseline as CI and the API Docker image.
+# Includes psycopg2-binary for Alembic; transitive packages are resolved by pip.
 
 cp .env.example .env
 # Edit .env:
@@ -69,7 +70,7 @@ cd frontend
 cp .env.example .env.local
 # NEXT_PUBLIC_API_URL=http://localhost:8000
 
-npm install
+npm ci
 npm run dev
 # → http://localhost:3000
 ```

@@ -20,7 +20,14 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _validate_archive(path: Path, *, edition: str, release_tag: str, commit_sha: str) -> None:
+def _validate_archive(
+    path: Path,
+    *,
+    edition: str,
+    release_version: str,
+    source_tag: str | None,
+    commit_sha: str,
+) -> None:
     if not path.exists():
         raise SystemExit(f"missing artifact: {path}")
     with tarfile.open(path, "r:gz") as tar:
@@ -29,18 +36,29 @@ def _validate_archive(path: Path, *, edition: str, release_tag: str, commit_sha:
             raise SystemExit(f"empty artifact: {path}")
         names = {Path(m.name).name for m in members}
         if SECRET_NAMES & names:
-            raise SystemExit(f"{edition}: secret file included in artifact: {sorted(SECRET_NAMES & names)}")
-        manifest_members = [m for m in members if m.name.endswith("/delivery/profile/EDITION-MANIFEST.json")]
-        profile_members = [m for m in members if m.name.endswith("/delivery/profile/PROFILE.json")]
+            raise SystemExit(
+                f"{edition}: secret file included in artifact: {sorted(SECRET_NAMES & names)}"
+            )
+        manifest_members = [
+            m for m in members
+            if m.name.endswith("/delivery/profile/EDITION-MANIFEST.json")
+        ]
+        profile_members = [
+            m for m in members
+            if m.name.endswith("/delivery/profile/PROFILE.json")
+        ]
         if len(manifest_members) != 1 or len(profile_members) != 1:
             raise SystemExit(f"{edition}: expected exactly one edition manifest and profile")
         manifest = json.load(tar.extractfile(manifest_members[0]))
         profile = json.load(tar.extractfile(profile_members[0]))
     if manifest.get("edition") != edition:
         raise SystemExit(f"{edition}: embedded manifest edition mismatch")
-    if manifest.get("vendor", {}).get("release_tag") != release_tag:
-        raise SystemExit(f"{edition}: release tag mismatch")
-    if manifest.get("vendor", {}).get("commit_sha") != commit_sha:
+    vendor = manifest.get("vendor", {})
+    if vendor.get("release_version") != release_version:
+        raise SystemExit(f"{edition}: release version mismatch")
+    if vendor.get("release_tag") != source_tag:
+        raise SystemExit(f"{edition}: source tag mismatch")
+    if vendor.get("commit_sha") != commit_sha:
         raise SystemExit(f"{edition}: source commit mismatch")
     if manifest.get("secrets", {}).get("included") is True:
         raise SystemExit(f"{edition}: manifest claims included secrets")
@@ -59,17 +77,28 @@ def main() -> None:
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     if data.get("schema_version") != 1:
         raise SystemExit("unsupported edition release manifest schema")
-    release_tag = data.get("vendor_release_tag")
+    release_version = data.get("vendor_release_version")
+    source_tag = data.get("vendor_release_tag")
     commit_sha = data.get("vendor_commit_sha")
     artifacts = data.get("artifacts")
-    if not isinstance(release_tag, str) or not release_tag.startswith("v"):
-        raise SystemExit("invalid vendor release tag")
-    if not isinstance(commit_sha, str) or len(commit_sha) != 40 or any(c not in "0123456789abcdef" for c in commit_sha.lower()):
+    if not isinstance(release_version, str) or not release_version.startswith("v"):
+        raise SystemExit("invalid vendor release version")
+    if source_tag is not None and source_tag != release_version:
+        raise SystemExit("source tag must match the package version when present")
+    if not isinstance(commit_sha, str) or len(commit_sha) != 40 or any(
+        c not in "0123456789abcdef" for c in commit_sha.lower()
+    ):
         raise SystemExit("invalid vendor commit SHA")
     if data.get("editions") != ["vendor", "self-hosted", "reseller", "customer"]:
-        raise SystemExit("edition manifest must declare vendor, self-hosted, reseller and customer in canonical order")
-    if not isinstance(artifacts, list) or {item.get("edition") for item in artifacts} != EXPECTED:
-        raise SystemExit("edition manifest must contain exactly vendor, self-hosted, reseller and customer artifacts")
+        raise SystemExit(
+            "edition manifest must declare vendor, self-hosted, reseller and customer in canonical order"
+        )
+    if not isinstance(artifacts, list) or {
+        item.get("edition") for item in artifacts
+    } != EXPECTED:
+        raise SystemExit(
+            "edition manifest must contain exactly vendor, self-hosted, reseller and customer artifacts"
+        )
     for item in artifacts:
         edition = item["edition"]
         artifact = item["artifact"]
@@ -81,9 +110,16 @@ def main() -> None:
         digest = _sha256(path)
         if digest != item.get("sha256"):
             raise SystemExit(f"{edition}: checksum mismatch")
-        _validate_archive(path, edition=edition, release_tag=release_tag, commit_sha=commit_sha)
+        _validate_archive(
+            path,
+            edition=edition,
+            release_version=release_version,
+            source_tag=source_tag,
+            commit_sha=commit_sha,
+        )
     print("phase6 edition packages valid")
-    print(f"vendor_release_tag={release_tag}")
+    print(f"vendor_release_version={release_version}")
+    print(f"vendor_release_tag={source_tag or '(untagged)'}")
     print(f"vendor_commit_sha={commit_sha}")
     print("artifacts=vendor,self-hosted,reseller,customer")
 

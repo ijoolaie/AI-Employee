@@ -1,3 +1,56 @@
+# Stage 5 priority — release candidate admission (verified 2026-12-18)
+
+1. Keep proposed next version `v1.4.18` provisional; latest published release remains `v1.4.17`.
+2. Resolve the Stage 3/4 review/merge boundary before selecting the immutable candidate SHA.
+3. Close or explicitly disposition Issue #1350's human portal UX and audit/migration acceptance gates.
+4. Re-read and disposition current default-branch security alerts.
+5. Run Production Certification on the exact candidate SHA and retain the successful evidence artifact/run ID.
+6. Dispatch `prepare-only` on that exact SHA; verify runtime + four edition packages, manifests, single migration head, checksums, secret exclusion, and certification evidence.
+7. Review release notes/manifest and obtain separate explicit authorization before tag and publish. Stage 6 deployment remains separately gated.
+
+Stage 5 implementation: separate `prepare-only` and explicit manual `publish` modes are committed on `chore/arm64-stage5-release-preparation-20261218`. Draft PR #1524 has 25/25 triggered workflows green on PR head `334c786fc96f787378e03aedb0faf5dc4cc58c1b` (CI run 50352748986). The CI prepare-only smoke successfully built/validated the untagged runtime and four edition packages. Release workflow orchestration/publish remain NOT RUN because workflow dispatch is not exposed; exact-candidate Production Certification remains outstanding. Candidate admission remains NO-GO pending the gates above. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+
+
+---
+
+# Current priorities - verified 2026-12-18
+
+Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
+CI-tested source/workflow SHA: 72516bb31156b580d0df3fc55cf936954ad0ae97; later branch commits are documentation-only.
+Stage 4 full CI: run 50322821540 SUCCESS; 10 distinct stability gates passed, with HA repeated twice and load repeated three times.
+
+1. Stage 1 ARM64 compatibility proof: COMPLETE.
+2. Stage 2 ARM64 production-like integration: COMPLETE.
+3. Stage 3 core-feature tests: COMPLETE on isolated branch; not merged to main.
+4. Stage 4 extended stability: COMPLETE on isolated branch; not merged to main.
+5. Stage 5 release preparation: IN PROGRESS; preflight audit recorded, candidate NO-GO pending exact-SHA certification and admission blockers.
+6. Stage 6 real deployment: NOT STARTED.
+7. Stage 7 final handoff: NOT STARTED.
+
+Issue #1350 remains OPEN and separate from this staged engineering sequence. Its remaining order is P0 open-PR dispositions, P1 human portal UX acceptance, P2 existing audit attribution and synthetic migration compatibility closeout, P3 one bounded final technical/required-CI pass, then P4 evidence publication and closure. Stage 4 does not bypass P1/P2 or close Issue #1350.
+
+Open PR snapshot from the latest reviewed inventory: 14 Dependabot PRs had green checks; #1511 was held for a failing frontend E2E heading assertion; #1452 was held for unresolved human UX/navigation acceptance; #1451 remained Draft with overlap against merged #1457. No PR was merged or closed during Stages 3-4.
+Default-branch security alert snapshot: 4 alerts (1 critical, 2 high, 1 low); not remediated in Stage 4.
+
+Permanent constraints: do not begin Stage 5, merge to main, release, deploy, mutate persistent data, or access Staging/Production until separately authorized. Preserve unrelated dirty worktrees.
+
+# Current priorities - verified 2026-12-18
+
+Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Stage 3 CI-tested source/test SHA: 017a3f92b4badbbb7fbca875a0cc259397bcb17d; documentation checkpoint commit: 8b3f9555899708295b891f9c7253fd6f14c0123a on the same unmerged branch.
+Stage 3 core-feature CI: run 50318124472 SUCCESS (2,103 backend passed; 150 frontend contract passed; 93 frontend unit passed; 12 Playwright passed; lint/build/migrations passed).
+
+1. Stage 1 ARM64 compatibility proof: COMPLETE.
+2. Stage 2 ARM64 production-like integration: COMPLETE.
+3. Stage 3 core-feature tests: COMPLETE on the isolated branch; not merged to main.
+4. Stage 4 extended stability tests: COMPLETE on the isolated Stage 4 branch; not merged to main.
+5. Issue #1350 remains OPEN. Keep its separate finish-line order: P0 open-PR dispositions, P1 human portal UX acceptance, P2 existing audit attribution and synthetic migration compatibility closeout, then P3 one bounded final technical/required-CI pass, then P4 evidence publication and closure. The Stage 3 project-sequence pass does not bypass P1/P2 or close Issue #1350.
+
+Open PR disposition snapshot: 14 Dependabot PRs have green checks and remain unmerged; #1511 is held for its failing frontend E2E heading assertion; #1452 is held for unresolved human UX/navigation acceptance; #1451 remains Draft pending final overlap/diff disposition against merged #1457. No merge/close action was taken.
+
+Permanent constraints: do not begin Stage 5, merge to main, release, deploy, mutate persistent data, or access Staging/Production without the required explicit authorization. Preserve unrelated dirty worktrees.
+
 # Current priorities — fixed finish-line plan (verified 2026-11-22)
 
 Current main: `f41cd870e64def364b11cb6b8b7e2d7390052d0e`

@@ -189,7 +189,7 @@ def main() -> None:
     parser.add_argument("version", help="release version, e.g. v1.1.1")
     parser.add_argument(
         "--certification-evidence",
-        default="docs/current/08_POST_RELEASE_PRODUCTIZATION_TEST_EVIDENCE_2026-08-22.md",
+        default=None,
     )
     args = parser.parse_args()
 
@@ -221,7 +221,7 @@ def main() -> None:
         "product": "ai-employee",
         "release_version": args.version,
         "source_commit_sha": sha,
-        "source_tag": tag or args.version,
+        "source_tag": tag,
         "source_commit_time": git_commit_time(),
         "migration_head": head,
         "certification_evidence": args.certification_evidence,

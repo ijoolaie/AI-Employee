@@ -1,3 +1,126 @@
+# Stage 5 release preparation — current handoff checkpoint (2026-12-18)
+
+- Preparation branch: `chore/arm64-stage5-release-preparation-20261218`.
+- Stage 4 tested source/workflow SHA: `72516bb31156b580d0df3fc55cf936954ad0ae97`; Stage 4 docs HEAD: `3d853b4cafad4c9538fab623356d68ea80f027db`.
+- Current main remains `ff9c6b128acbc2cffaedcf9195820d15dcfe5106`; Stages 3/4 remain isolated and unmerged.
+- Latest published release remains `v1.4.17` at `b403c0dcdea579e017738a6fdea138c2b1a2999c`. `v1.4.18` is provisional, not reserved or tagged.
+- Stage 5 report: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+- Release workflow split implemented: prepare-only builds/verifies review artifacts without publishing; publish is manual-only, requires an existing exact tag and successful exact-SHA Production Certification run/artifact, and refuses release overwrite.
+- Runtime/edition manifests now separate release version from actual source tag; untagged preparation artifacts correctly record a null source tag.
+- Draft PR #1524 is open, marked DO NOT MERGE. All 25 triggered workflows passed on PR head `334c786fc96f787378e03aedb0faf5dc4cc58c1b` (CI run 50352748986); release-contract validation and the prepare-only runtime/four-edition package smoke passed. Release Artifact workflow orchestration/publish runtime verification remains NOT RUN because workflow dispatch is unavailable; exact-candidate Production Certification remains outstanding. No tag, release, release artifact, merge, or deployment was created.
+- Stage 5 remains BLOCKED pending exact-SHA certification, Stage 3/4 review/merge decision, Issue #1350 acceptance, fresh security review, and successful prepare-only artifact verification.
+- Stage 6 deployment: NOT STARTED; requires separate explicit authorization.
+
+
+---
+
+# Current master handoff - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Active tracker: https://github.com/ijoolaie/AI-Employee/issues/1350 (OPEN)
+Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
+CI-tested source/workflow SHA: 72516bb31156b580d0df3fc55cf936954ad0ae97; later branch commits are documentation-only.
+Worktree: .worktrees/stage4-extended-stability-20261218
+Full CI evidence on exact HEAD: https://github.com/ijoolaie/AI-Employee/actions/runs/50322821540 (SUCCESS)
+
+## Stage sequence status
+
+| Stage | Status |
+|---|---|
+| 1. ARM64 compatibility proof | Complete |
+| 2. Production-like ARM64 integration | Complete |
+| 3. Core-feature tests | Complete |
+| 4. Extended stability tests | Complete |
+| 5. Release preparation | In progress; prepare/publish workflow split implemented, runtime verification and candidate admission blocked |
+| 6. Real deployment | Not started |
+| 7. Final handoff | Not started |
+
+## Stage 4 evidence
+
+All 10 distinct extended-stability workflows passed:
+- HA recovery twice: 50320415809 and 50322125598. Both verified API, Worker/Beat, Redis and PostgreSQL restart recovery, dependency readiness and migration state on an isolated Compose stack.
+- Bounded load/capacity three times: 50320424748, 50322110853 and 50322117669. Each run passed API burst/error-budget, fair-scheduler routing and concurrent resource-limit/expired-lease recovery tests.
+- PostgreSQL backup/drop/restore/data verification: 50322044466.
+- PostgreSQL logical + Redis AOF disaster-recovery restore: 50320447249.
+- Incident response/runbook simulation: 50320432401.
+- Rollback/readiness/alert contract: 50320453766.
+- Observability configuration: 50320465169.
+- Secret-management static contract: 50320473725.
+- Alert ownership/escalation routing: 50320480961.
+- Synthetic SLO/error-budget contract: 50320501653.
+
+Full required CI on exact Stage 4 HEAD 72516bb31156b580d0df3fc55cf936954ad0ae97 passed in run 50322821540:
+- Backend 2,103 passed, 1 deselected (requires_ocr), 0 failed; 20 warnings.
+- Frontend contract 150 passed; unit 93 passed; Playwright 12 passed.
+- Lint, production build, migrations and other required CI checks passed.
+
+The Production Recovery Validation workflow needed CI-only corrections after initial harness failures. The final workflow uses direct Docker access to its disposable PostgreSQL service and restores the complete archive. Its final exact-head run passed. No application runtime code changed in Stage 4.
+
+## Evidence boundaries
+
+- Stage 4 recovery/load workflows ran on GitHub-hosted ubuntu-latest x86_64 runners. Do not describe them as ARM64 soak testing; Stages 1-2 independently establish ARM64 compatibility and production-like integration.
+- SLO observations are synthetic. Observability, secret management, rollback and alert routing were static/configuration contracts; no live telemetry, secret rotation, paging delivery or real release rollback was performed.
+- All databases and containers were disposable CI resources. No Staging/Production access, persistent DB mutation, deployment or release occurred.
+- origin/main remains at ff9c6b128acbc2cffaedcf9195820d15dcfe5106. Stage 4 branch is pushed but unmerged. The root checkout at D:\Work\project\AI-Employee contains pre-existing local changes/untracked files and was not modified.
+
+## Outstanding gates
+
+- Stage 5 release preparation is NOT STARTED. Wait for explicit user authorization; do not start it implicitly.
+- Issue #1350 remains OPEN. P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding; the staged sequence does not satisfy or close those separate gates.
+- The latest reviewed PR inventory had 14 green Dependabot PRs; #1511 had a failing frontend E2E heading assertion; #1452 had unresolved navigation acceptance; #1451 remained a stale Draft overlapping merged #1457. No PR disposition action was taken in Stage 4.
+- GitHub reported 4 default-branch security alerts (1 critical, 2 high, 1 low); not addressed here.
+
+The prior Stage 3 checkpoint and older dated handoffs remain historical below.
+
+# Current master handoff - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Active tracker: https://github.com/ijoolaie/AI-Employee/issues/1350 (OPEN)
+Stage 3 branch: chore/arm64-stage3-core-feature-tests-20261218
+CI-tested source/test SHA: 017a3f92b4badbbb7fbca875a0cc259397bcb17d
+Worktree: .worktrees/stage3-core-feature-tests-20261218
+CI evidence: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCESS)
+Documentation checkpoint commit: 8b3f9555899708295b891f9c7253fd6f14c0123a
+
+## Stage sequence status
+
+| Stage | Status |
+|---|---|
+| 1. ARM64 compatibility proof | Complete |
+| 2. Production-like ARM64 integration | Complete |
+| 3. Core-feature tests | Complete |
+| 4. Extended stability tests | Complete on isolated Stage 4 branch; not merged |
+| 5. Release preparation | Not started |
+| 6. Real deployment | Not started |
+| 7. Final handoff | Not started |
+
+## Stage 3 evidence
+
+- Backend full CI suite: 2,103 passed, 1 deselected, 0 failed, 20 warnings, 53.83s. The deselected case is the existing requires_ocr marker exclusion.
+- Frontend contract: 150 passed; frontend unit: 93 passed; Playwright: 12 passed.
+- Lint and production build passed.
+- Alembic upgrade and consistency passed on disposable databases.
+- Vendor lifecycle acceptance was initially skipped because CI did not provision its dedicated PostgreSQL database. The Stage 3 CI workflow now provisions/migrates ai_employee_lifecycle_test on loopback port 15436; both the Vendor subtree user lifecycle HTTP test and the concurrent outbox replay test passed on the final run.
+- Stage 3 changed only .github/workflows/ci.yml and the URL guard in backend/tests/test_outbox_replay_concurrency_postgres.py; no application runtime code changed.
+
+## Git and environment safety
+
+- Stage 3 branch is based on origin/main at ff9c6b128acbc2cffaedcf9195820d15dcfe5106; it is pushed to origin but has not been merged or opened as a PR.
+- origin/main remains at ff9c6b128acbc2cffaedcf9195820d15dcfe5106.
+- All PostgreSQL test databases were disposable CI services. No Staging/Production PostgreSQL or Redis was accessed; no deployment or release occurred.
+- The pre-existing dirty root checkout D:\Work\project\AI-Employee was preserved. Stage 3 used a separate worktree under the project root.
+
+## Outstanding gates
+
+- Issue #1350 remains OPEN. The Stage 3 project-sequence pass is not the Issue #1350 P3 final finish-line gate. P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding; do not claim final acceptance.
+- Open PR inventory: 14 Dependabot PRs with green checks; #1511 has one failing frontend E2E heading assertion; #1452 has green checks but unresolved unreachable navigation; #1451 is a stale Draft with overlap against merged #1457. No PRs were merged or closed.
+- GitHub reported 4 default-branch security alerts (1 critical, 2 high, 1 low); not addressed in Stage 3.
+- Stage 4 is complete. Do not begin Stage 5 release preparation, merge to main, release, deploy, or mutate persistent/Staging/Production data until separately authorized.
+
+The previous 2026-11-21 checkpoint and older handoff snapshots remain historical below.
+
 # Current master handoff - verified 2026-11-21
 
 Repository: ijoolaie/AI-Employee

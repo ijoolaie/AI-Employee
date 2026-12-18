@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 import tarfile
 from pathlib import Path
 
@@ -54,11 +55,25 @@ def _copy_tree(relative: str, destination: Path) -> list[str]:
     return copied
 
 
-def _profile_manifest(edition: str, *, release_tag: str, commit_sha: str, revision: str, reseller_id: str, customer_id: str) -> dict:
+def _source_tag() -> str | None:
+    result = subprocess.run(
+        ["git", "tag", "--points-at", "HEAD"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    tags = sorted(tag for tag in result.stdout.splitlines() if tag.startswith("v"))
+    if len(tags) > 1:
+        raise SystemExit(f"HEAD has multiple release tags: {tags!r}")
+    return tags[0] if tags else None
+
+
+def _profile_manifest(edition: str, *, release_version: str, source_tag: str | None, commit_sha: str, revision: str, reseller_id: str, customer_id: str) -> dict:
     base = {
         "schema_version": 1,
         "edition": edition,
-        "vendor": {"product": "AI-Employee", "release_tag": release_tag, "commit_sha": commit_sha},
+        "vendor": {"product": "AI-Employee", "release_version": release_version, "release_tag": source_tag, "commit_sha": commit_sha},
         "profile": {"name": edition, "revision": revision, "release_channel": edition},
         "deployment": {"environment": "production", "image_policy": "immutable-digest"},
         "secrets": {"policy": "external-secret-store", "included": False},
@@ -86,9 +101,13 @@ def main() -> None:
     args = parser.parse_args()
 
     if not args.release_tag.startswith("v"):
-        raise SystemExit("release_tag must start with v")
+        raise SystemExit("release version must start with v")
     if len(args.commit_sha) != 40 or any(ch not in "0123456789abcdef" for ch in args.commit_sha.lower()):
         raise SystemExit("commit_sha must be a 40-character hexadecimal SHA")
+
+    source_tag = _source_tag()
+    if source_tag and source_tag != args.release_tag:
+        raise SystemExit(f"HEAD is tagged {source_tag}, not {args.release_tag}")
 
     out = Path(args.out).resolve()
     if out.exists():
@@ -106,7 +125,7 @@ def main() -> None:
         (profile_root / "delivery" / "profile").mkdir(parents=True, exist_ok=True)
         profile = json.loads((ROOT / "delivery" / "profiles" / edition / "profile.json").read_text(encoding="utf-8"))
         (profile_root / "delivery" / "profile" / "PROFILE.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
-        manifest = _profile_manifest(edition, release_tag=args.release_tag, commit_sha=args.commit_sha, revision=revisions[edition], reseller_id=args.reseller_id, customer_id=args.customer_id)
+        manifest = _profile_manifest(edition, release_version=args.release_tag, source_tag=source_tag, commit_sha=args.commit_sha, revision=revisions[edition], reseller_id=args.reseller_id, customer_id=args.customer_id)
         (profile_root / "delivery" / "profile" / "EDITION-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         archive = profile_root / f"ai-employee-{args.release_tag}-{edition}.{revisions[edition]}.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
@@ -115,7 +134,7 @@ def main() -> None:
                     tar.add(path, arcname=f"ai-employee-{args.release_tag}-{edition}.{revisions[edition]}/{path.relative_to(profile_root)}")
         artifacts.append({"edition": edition, "revision": revisions[edition], "artifact": archive.name, "sha256": _sha256(archive), "source_commit_sha": args.commit_sha, "path": f"{edition}/{archive.name}"})
 
-    (out / "EDITION-RELEASE-MANIFEST.json").write_text(json.dumps({"schema_version": 1, "vendor_release_tag": args.release_tag, "vendor_commit_sha": args.commit_sha, "editions": list(PROFILES), "artifacts": artifacts}, indent=2) + "\n", encoding="utf-8")
+    (out / "EDITION-RELEASE-MANIFEST.json").write_text(json.dumps({"schema_version": 1, "vendor_release_version": args.release_tag, "vendor_release_tag": source_tag, "vendor_commit_sha": args.commit_sha, "editions": list(PROFILES), "artifacts": artifacts}, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(artifacts, indent=2))
 
 

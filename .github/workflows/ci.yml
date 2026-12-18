@@ -48,6 +48,7 @@ jobs:
           POSTGRES_DB: aiep
         ports:
           - 5432:5432
+          - 15436:5432
         options: >-
           --health-cmd "pg_isready -U aiep -d aiep"
           --health-interval 5s
@@ -68,6 +69,7 @@ jobs:
       SUPPORT_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/support_test
       SUPPORT_TEST_DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:5432/support_test
       COMMERCIAL_LICENSE_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/aiep_license_test
+      LIFECYCLE_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
       REDIS_URL: redis://localhost:6379/0
       CELERY_BROKER_URL: redis://localhost:6379/1
       CELERY_RESULT_BACKEND: redis://localhost:6379/2
@@ -102,6 +104,32 @@ jobs:
         run: ruff check app tests
       - name: Validate regression and release gate contracts
         run: python scripts/validate_regression_release_gates.py
+      - name: Build and verify untagged prepare-only release packages
+        run: |
+          set -euo pipefail
+          version="v0.0.0-ci"
+          source_sha="$(git rev-parse HEAD)"
+          python scripts/validate_edition_profiles.py
+          python scripts/build_release_package.py "$version"
+          python scripts/build_edition_packages.py "$version" "$source_sha" --out "dist/editions/$version"
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          python scripts/validate_edition_packages.py "dist/editions/$version"
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          version = "v0.0.0-ci"
+          source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          runtime = json.loads((Path("dist/release") / version / "RELEASE-MANIFEST.json").read_text())
+          editions = json.loads((Path("dist/editions") / version / "EDITION-RELEASE-MANIFEST.json").read_text())
+          assert runtime["release_version"] == version
+          assert runtime["source_commit_sha"] == source_sha
+          assert runtime["source_tag"] is None
+          assert runtime["certification_evidence"] is None
+          assert editions["vendor_release_version"] == version
+          assert editions["vendor_commit_sha"] == source_sha
+          assert editions["vendor_release_tag"] is None
+          print(f"PREPARE_ONLY_PACKAGE_SMOKE=PASS sha={source_sha}")
+          PY
       - name: Validate incident response runbook contract
         run: python scripts/validate_incident_response_runbook.py
       - name: Diagnose Alembic heads
@@ -197,6 +225,18 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/aiep_license_test
           DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:5432/aiep_license_test
+          PGOPTIONS: '-c lock_timeout=30s -c statement_timeout=5min'
+        run: alembic upgrade head
+      - name: Provision isolated Vendor lifecycle regression database
+        env:
+          PGPASSWORD: aiep
+        run: |
+          psql "postgresql://aiep:aiep@localhost:5432/aiep" -v ON_ERROR_STOP=1 -c "CREATE DATABASE ai_employee_lifecycle_test OWNER aiep;"
+      - name: Migrate isolated Vendor lifecycle regression database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
+          DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
           PGOPTIONS: '-c lock_timeout=30s -c statement_timeout=5min'
         run: alembic upgrade head
 

@@ -1,3 +1,100 @@
+# Stage 5 release preparation — workflow implementation checkpoint (2026-12-18)
+
+Repository: ijoolaie/AI-Employee
+Preparation branch: `chore/arm64-stage5-release-preparation-20261218`
+Stage 4 CI-tested source/workflow SHA: `72516bb31156b580d0df3fc55cf936954ad0ae97`
+Stage 4 documentation HEAD: `3d853b4cafad4c9538fab623356d68ea80f027db`
+Current main: `ff9c6b128acbc2cffaedcf9195820d15dcfe5106` (unchanged)
+Latest published release: `v1.4.17` / `b403c0dcdea579e017738a6fdea138c2b1a2999c`
+Stage 5 record: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`
+
+The release workflow now has two separate modes. `prepare-only` builds and verifies runtime + four edition packages and uploads review artifacts without creating a tag or GitHub Release; tag pushes also run prepare-only. `publish` is manual-only and requires an existing exact version tag plus a successful Production Certification run ID whose immutable artifact checksum and exact SHA/release identity are verified. Only the publish job receives `contents: write`; existing releases are never clobbered. Runtime/edition manifests distinguish provisional version labels from actual Git tags.
+
+Code and documentation are committed on the isolated preparation branch. Draft PR [#1524](https://github.com/ijoolaie/AI-Employee/pull/1524) is open and marked DO NOT MERGE. All 25 triggered PR workflows passed on PR code/workflow head `334c786fc96f787378e03aedb0faf5dc4cc58c1b`, including CI [50352748986](https://github.com/ijoolaie/AI-Employee/actions/runs/50352748986); backend 2,103 passed / 1 deselected, frontend contract 150, frontend unit 93, Playwright 12, release-contract validation passed, and the untagged prepare-only package smoke built/validated the runtime and all four editions (`PREPARE_ONLY_PACKAGE_SMOKE=PASS`). **Release workflow orchestration/publish verification is NOT RUN** because the available GitHub connector does not expose workflow dispatch. The underlying prepare-only package builder has passed the CI smoke; the actual Actions artifact upload and publish jobs remain unexecuted. No successful exact-candidate Production Certification exists. Stage 5 remains BLOCKED pending exact-candidate certification, Stage 3/4 review/merge decision, Issue #1350 acceptance, fresh security-alert review, and successful prepare-only artifact verification. No tag, release, artifact, merge or deployment was created. Stage 6 remains NOT STARTED and separately gated.
+
+---
+
+# Stage 4 extended stability checkpoint - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106 (unchanged)
+Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
+CI-tested source/workflow SHA: 72516bb31156b580d0df3fc55cf936954ad0ae97; later branch commits are documentation-only.
+Full CI on exact Stage 4 HEAD: https://github.com/ijoolaie/AI-Employee/actions/runs/50322821540 (SUCCESS)
+
+## Stage 4 verified results
+
+All 10 distinct extended-stability gates passed. Repeated recovery/load checks also passed:
+- HA failure recovery, twice: runs 50320415809 and 50322125598. Each run built and started an isolated Compose stack, then restarted API, Worker/Beat, Redis and PostgreSQL; readiness and Alembic state recovered.
+- Bounded load/capacity, three times: runs 50320424748, 50322110853 and 50322117669. Each suite passed 3 tests: 240 API health requests with 12 workers (0 server errors; accepted statuses 200/429; p95 < 1s; throughput > 50 RPS), 500 fair-scheduler reservations, and 32 concurrent admission attempts respecting a limit of 4 plus expired-lease recovery.
+- PostgreSQL backup/restore: run 50322044466. A disposable PostgreSQL service was seeded, custom-format backup created, fixture dropped, archive restored, and exact marker data verified.
+- PostgreSQL logical backup + Redis AOF restore: run 50320447249; both data stores restored in disposable containers.
+- Incident response runbook contract and deterministic incident simulation: run 50320432401.
+- Rollback/readiness/CI alert contract: run 50320453766.
+- Production observability configuration contract: run 50320465169.
+- Secret-management static contract: run 50320473725; no secret values were read.
+- Alert ownership/escalation routing contract: run 50320480961; no live paging delivery was tested.
+- SLO/error-budget contract: run 50320501653; observations are synthetic, not production telemetry.
+
+Full CI on Stage 4 HEAD 72516bb31:
+- Backend: 2,103 passed, 1 deselected (requires_ocr), 0 failed; 20 warnings.
+- Frontend contract: 150 passed.
+- Frontend unit: 93 passed.
+- Playwright: 12 passed.
+- Lint, production build, migrations and required CI checks passed.
+
+## Stage 4 harness correction
+
+The existing Production Recovery Validation workflow initially exposed three harness defects: an incompatible redundant smoke-script invocation, use of the wrong PostgreSQL target for fixture operations, and a pg_restore table-pattern filter that silently restored no table. The workflow now operates directly on its disposable PostgreSQL service container and restores the complete selected archive; the final run 50322044466 passed every backup, destruction, restore and data-verification step. The changes are CI workflow-only; no application runtime code changed.
+
+## Evidence boundaries and remaining gates
+
+- Stage 4 recovery/load workflows ran on GitHub-hosted ubuntu-latest (x86_64). This is not an ARM64 soak claim. Native ARM64 compatibility and production-like integration remain independently proven by Stages 1 and 2.
+- SLO data is synthetic; observability, secret-management, rollback and alert-routing checks are repository/configuration contracts, not live telemetry, secret rotation, paging delivery, or an actual release rollback.
+- Stage 4 is complete on its isolated branch. Stage 5 release preparation has NOT started; wait for explicit user authorization.
+- No merge to main, release, deployment, or Staging/Production database access occurred. All stateful test databases/containers were disposable CI resources and were cleaned up.
+- The pre-existing dirty root worktree at D:\Work\project\AI-Employee was inspected but left untouched.
+- Issue #1350 remains OPEN. P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding; this stage sequence does not close that separate finish-line issue.
+- GitHub previously reported 4 security alerts on default branch (1 critical, 2 high, 1 low); Stage 4 did not remediate them.
+
+The Stage 3 checkpoint and older dated snapshots below remain historical; this checkpoint supersedes their current-stage claims.
+
+# Stage 3 core-feature test checkpoint - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Stage 3 branch: chore/arm64-stage3-core-feature-tests-20261218
+CI-tested source/test SHA: 017a3f92b4badbbb7fbca875a0cc259397bcb17d; documentation checkpoint commit: 8b3f9555899708295b891f9c7253fd6f14c0123a; branch remains unmerged from main.
+CI run: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCESS)
+
+## Verified Stage 3 results
+
+- Backend: 2,103 passed, 1 deselected, 0 failed; 20 warnings; 53.83 seconds.
+- The one deselected test is marked requires_ocr; the existing CI selector excludes that marker. Stage 1 verified the ARM64 OCR runtime and Persian language pack, but this Stage 3 run does not claim the OCR test itself ran.
+- Frontend contract tests: 150 passed, 0 failed.
+- Frontend unit tests: 93 passed across 16 test files.
+- Playwright browser regressions: 12 passed; desktop/mobile review screenshots uploaded as CI artifacts.
+- Frontend lint and production build passed.
+- Alembic upgrade/consistency passed. Isolated support, commercial-license and Vendor-lifecycle PostgreSQL databases were provisioned and migrated. Vendor subtree user lifecycle HTTP regression and concurrent outbox dead-letter replay regression both passed.
+
+## Stage 3 test-harness corrections
+
+- .github/workflows/ci.yml now exposes loopback port 15436 and provisions/migrates a disposable PostgreSQL 16 database ai_employee_lifecycle_test for the Vendor lifecycle regression.
+- backend/tests/test_outbox_replay_concurrency_postgres.py now accepts the same dedicated lifecycle database/port. The first run exposed this missing allowlist entry; the corrected exact-head run above passed.
+- Stage 3 changed CI/test harness only. No application runtime behavior was changed.
+
+## Remaining project gates and limits
+
+- Stage 1 ARM64 compatibility and Stage 2 production-like ARM64 integration remain complete.
+- Stage 3 core-feature tests and Stage 4 extended-stability tests are complete on isolated branches. Stage 5 release preparation has not started and requires explicit user authorization.
+- Issue #1350 remains OPEN. This project-sequence Stage 3 pass is not the Issue #1350 P3 finish-line gate: P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding. Do not claim final Multi-Vendor acceptance or production readiness.
+- Live open-PR inventory: 17 total (14 Dependabot, 3 other). All 14 Dependabot PR checks are green. PR #1511 has a failing frontend E2E assertion (expected Vendor portal, rendered Vendor management dashboard); PR #1452 checks are green but its navigation item is reported unreachable; PR #1451 remains a stale Draft with overlap against merged PR #1457. No PR was merged or closed.
+- GitHub reported 4 security alerts on the default branch (1 critical, 2 high, 1 low); Stage 3 did not remediate them.
+- No main merge, deployment, release, or Staging/Production database access occurred. All PostgreSQL test databases were disposable CI services.
+- The pre-existing dirty root worktree at D:\Work\project\AI-Employee was left untouched; Stage 3 work was isolated under .worktrees/stage3-core-feature-tests-20261218.
+
+The older dated snapshots below remain historical; this checkpoint supersedes their current-state claims where they differ.
+
 # Current verified status — 2026-11-22
 
 Repository: ijoolaie/AI-Employee

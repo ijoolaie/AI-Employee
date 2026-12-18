@@ -1,11 +1,11 @@
 # CI / Release Topology
 
-**Status date:** 2026-08-27
-**Current certified vendor release:** `v1.2.0`
-**Current implementation baseline:** `V1.4`
-**Current external-production gate:** `Phase 6E — pending real target execution`
+**Status date:** 2026-12-18
+**Latest published certified vendor release:** `v1.4.17`
+**Current implementation baseline:** `V1.5`
+**Current external-production gate:** `Stage 7 / Phase 14.10 — pending real target execution`
 
-> Release truth is defined by `docs/current/39_RELEASE_TRUTH_V1.2.0.md`. Historical release documents must not be treated as the current release state.
+> Release truth is defined by `docs/releases/RELEASE_TRUTH_LEDGER.md`. Historical release documents must not be treated as the current release state.
 
 ## Purpose
 
@@ -57,16 +57,13 @@ A PR must not automatically launch the entire release-grade certification stack.
 
 ### Release tag
 
-For `v*` tags:
+For `v*` tags, `release-artifact.yml` runs in **prepare-only** mode: verify immutable tag/revision identity, run package/edition checks, and retain review artifacts. A tag push never publishes a GitHub Release by itself.
 
-1. verify immutable tag/revision identity;
-2. run applicable production certification;
-3. retain Actions evidence;
-4. publish artifacts only after required gates pass.
+For publication, an operator must explicitly dispatch the workflow with `mode=publish`, the exact existing `refs/tags/<version>`, and the successful exact-SHA Production Certification workflow run ID. The workflow re-verifies tag/commit/artifact identity, requires the prepare job to pass, refuses an existing release, and creates the release without clobbering assets. Only the publish job receives `contents: write`.
 
 ### Manual certification
 
-Use `workflow_dispatch` when release-grade evidence is needed without creating a new tag.
+Use `workflow_dispatch` with `mode=prepare-only` to build review artifacts without creating a tag or GitHub Release. Use `mode=publish` only after exact-SHA certification and review, against an existing immutable version tag.
 
 ## 4. Failure triage rule
 
@@ -112,11 +109,11 @@ Never include credentials, private keys, production endpoints, or provider secre
 
 The repository has three distinct truths:
 
-1. **Product release truth:** `v1.2.0` is the latest certified controlled vendor release.
-2. **Implementation truth:** `V1.4` is the active architecture/implementation baseline.
-3. **External-production truth:** Phase 6E remains pending until a real target is available and the target-specific evidence exists.
+1. **Product release truth:** `v1.4.17` is the latest published exact-SHA certified vendor release.
+2. **Implementation truth:** `V1.5` is the active architecture/implementation baseline; current engineering commits do not inherit release certification.
+3. **External-production truth:** Stage 7 / Phase 14.10 remains pending until a real target is available and target-specific evidence exists.
 
-Therefore new implementation work must not silently relabel V1.4 as a released external-production version.
+Therefore new implementation work must not silently relabel V1.5 as a released external-production version.
 
 ## 8. Definition of done
 
