@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-recovery-validation-${{ github.ref }}
+  group: production-recovery-validation-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,7 +35,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-
     env:
       PGHOST: 127.0.0.1
       PGPORT: 5432
@@ -43,7 +42,6 @@ jobs:
       PGPASSWORD: recovery_ci_password
       PGDATABASE: recovery_ci
       PGIMAGE: postgres:16-alpine
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -67,12 +65,18 @@ jobs:
           echo 'POSTGRES READINESS TIMEOUT' >&2
           exit 1
 
+      - name: Resolve PostgreSQL service container
+        run: |
+          set -euo pipefail
+          container_id="$(docker ps --filter "ancestor=$PGIMAGE" --format '{{.ID}}' | head -n1)"
+          test -n "$container_id"
+          echo "POSTGRES_CONTAINER_ID=$container_id" >> "$GITHUB_ENV"
+
       - name: Seed real PostgreSQL recovery fixture
         timeout-minutes: 1
         run: |
           set -euo pipefail
-          timeout 30s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" "$PGIMAGE" \
-            psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 <<'SQL'
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -U "$PGUSER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE IF NOT EXISTS recovery_fixture (
             id integer PRIMARY KEY,
             marker text NOT NULL
@@ -86,13 +90,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .recovery
-          timeout 30s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" \
-            -v "$PWD/.recovery:/backup" "$PGIMAGE" \
-            pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" \
-            --format=custom --table=public.recovery_fixture -f /backup/recovery.dump
+          docker exec "$POSTGRES_CONTAINER_ID" pg_dump -U "$PGUSER" -d "$PGDATABASE" \
+            --format=custom --table=public.recovery_fixture > .recovery/recovery.dump
           test -s .recovery/recovery.dump
-          timeout 30s docker run --rm --network host \
-            -v "$PWD/.recovery:/backup" "$PGIMAGE" \
+          timeout 30s docker run --rm -v "$PWD/.recovery:/backup" "$PGIMAGE" \
             pg_restore --list /backup/recovery.dump | grep -F 'TABLE public recovery_fixture'
           echo 'POSTGRES BACKUP PASS'
 
@@ -100,8 +101,7 @@ jobs:
         timeout-minutes: 1
         run: |
           set -euo pipefail
-          timeout 30s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" "$PGIMAGE" \
-            psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 <<'SQL'
+          docker exec -i "$POSTGRES_CONTAINER_ID" psql -U "$PGUSER" -d "$PGDATABASE" -v ON_ERROR_STOP=1 <<'SQL'
           DROP TABLE IF EXISTS recovery_fixture;
           SQL
 
@@ -109,8 +109,7 @@ jobs:
         timeout-minutes: 1
         run: |
           set -euo pipefail
-          if timeout 30s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" "$PGIMAGE" \
-            psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -tAc \
+          if docker exec "$POSTGRES_CONTAINER_ID" psql -U "$PGUSER" -d "$PGDATABASE" -tAc \
             "SELECT to_regclass('public.recovery_fixture')" | grep -q recovery_fixture; then
             echo 'fixture was not destroyed' >&2
             exit 1
@@ -121,19 +120,16 @@ jobs:
         timeout-minutes: 2
         run: |
           set -euo pipefail
-          timeout 60s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" \
-            -v "$PWD/.recovery:/backup" "$PGIMAGE" \
-            pg_restore -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" \
+          docker exec -i "$POSTGRES_CONTAINER_ID" pg_restore -U "$PGUSER" -d "$PGDATABASE" \
             --clean --if-exists --no-owner --no-acl --exit-on-error \
-            --table=public.recovery_fixture /backup/recovery.dump
+            --table=public.recovery_fixture < .recovery/recovery.dump
           echo 'POSTGRES RESTORE PASS'
 
       - name: Verify restored PostgreSQL data
         timeout-minutes: 1
         run: |
           set -euo pipefail
-          marker="$(timeout 30s docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" "$PGIMAGE" \
-            psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -tAc \
+          marker="$(docker exec "$POSTGRES_CONTAINER_ID" psql -U "$PGUSER" -d "$PGDATABASE" -tAc \
             "SELECT marker FROM public.recovery_fixture WHERE id=1")"
           test "$marker" = 'RECOVERY_CERTIFIED_2026'
           echo 'POSTGRES RECOVERY DATA VERIFICATION PASS'
