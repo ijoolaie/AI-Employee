@@ -59,9 +59,13 @@ def main() -> None:
     if "Publish is allowed only by explicit workflow_dispatch" not in workflow:
         raise SystemExit("release publication must require explicit manual dispatch")
 
-    # Keep release validation bound to the exact source identity carried into
-    # edition packages. This is a source-level contract check, not production
-    # certification or evidence of a deployed release.
+    # Keep runtime and edition manifests honest about package version versus
+    # an actual immutable Git tag. This is a source-level contract check only.
+    require(
+        "scripts/build_release_package.py",
+        '"source_tag": tag',
+        '"certification_evidence": args.certification_evidence',
+    )
     require(
         "scripts/build_edition_packages.py",
         "commit_sha",
