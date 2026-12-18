@@ -103,7 +103,14 @@ This evidence is release-system evidence only. It does not by itself certify an 
 - [x] Separate prepare-only and explicit publish workflow modes.
 - [x] Real release-system evidence retained for v1.2.0.
 
-## Stage 5 workflow safety boundary\n\n- Top-level workflow permission is read-only; only the publish job receives `contents: write`.\n- Publish requires explicit `workflow_dispatch`, an existing exact version tag, and a successful exact-SHA Production Certification run ID whose immutable artifact matches the tagged commit.\n- Publish refuses to proceed if the GitHub Release already exists; asset clobbering is not permitted.\n- An untagged preparation manifest records no source tag; the edition manifest separately records the package version and actual source tag.\n\n## Next artifact work
+## Stage 5 workflow safety boundary
+
+- Top-level workflow permission is read-only; only the publish job receives `contents: write`.
+- Publish requires explicit `workflow_dispatch`, an existing exact version tag, and a successful exact-SHA Production Certification run ID whose immutable artifact matches the tagged commit.
+- Publish refuses to proceed if the GitHub Release already exists; asset clobbering is not permitted.
+- An untagged preparation manifest records no source tag; the edition manifest separately records the package version and actual source tag.
+
+## Next artifact work
 
 Future release/package changes must preserve the distinction between:
 
