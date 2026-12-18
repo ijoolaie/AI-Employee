@@ -1,3 +1,48 @@
+# Stage 4 extended stability checkpoint - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106 (unchanged)
+Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
+Stage 4 HEAD: 72516bb31156b580d0df3fc55cf936954ad0ae97
+Full CI on exact Stage 4 HEAD: https://github.com/ijoolaie/AI-Employee/actions/runs/50322821540 (SUCCESS)
+
+## Stage 4 verified results
+
+All 10 distinct extended-stability gates passed. Repeated recovery/load checks also passed:
+- HA failure recovery, twice: runs 50320415809 and 50322125598. Each run built and started an isolated Compose stack, then restarted API, Worker/Beat, Redis and PostgreSQL; readiness and Alembic state recovered.
+- Bounded load/capacity, three times: runs 50320424748, 50322110853 and 50322117669. Each suite passed 3 tests: 240 API health requests with 12 workers (0 server errors; accepted statuses 200/429; p95 < 1s; throughput > 50 RPS), 500 fair-scheduler reservations, and 32 concurrent admission attempts respecting a limit of 4 plus expired-lease recovery.
+- PostgreSQL backup/restore: run 50322044466. A disposable PostgreSQL service was seeded, custom-format backup created, fixture dropped, archive restored, and exact marker data verified.
+- PostgreSQL logical backup + Redis AOF restore: run 50320447249; both data stores restored in disposable containers.
+- Incident response runbook contract and deterministic incident simulation: run 50320432401.
+- Rollback/readiness/CI alert contract: run 50320453766.
+- Production observability configuration contract: run 50320465169.
+- Secret-management static contract: run 50320473725; no secret values were read.
+- Alert ownership/escalation routing contract: run 50320480961; no live paging delivery was tested.
+- SLO/error-budget contract: run 50320501653; observations are synthetic, not production telemetry.
+
+Full CI on Stage 4 HEAD 72516bb31:
+- Backend: 2,103 passed, 1 deselected (requires_ocr), 0 failed; 20 warnings.
+- Frontend contract: 150 passed.
+- Frontend unit: 93 passed.
+- Playwright: 12 passed.
+- Lint, production build, migrations and required CI checks passed.
+
+## Stage 4 harness correction
+
+The existing Production Recovery Validation workflow initially exposed three harness defects: an incompatible redundant smoke-script invocation, use of the wrong PostgreSQL target for fixture operations, and a pg_restore table-pattern filter that silently restored no table. The workflow now operates directly on its disposable PostgreSQL service container and restores the complete selected archive; the final run 50322044466 passed every backup, destruction, restore and data-verification step. The changes are CI workflow-only; no application runtime code changed.
+
+## Evidence boundaries and remaining gates
+
+- Stage 4 recovery/load workflows ran on GitHub-hosted ubuntu-latest (x86_64). This is not an ARM64 soak claim. Native ARM64 compatibility and production-like integration remain independently proven by Stages 1 and 2.
+- SLO data is synthetic; observability, secret-management, rollback and alert-routing checks are repository/configuration contracts, not live telemetry, secret rotation, paging delivery, or an actual release rollback.
+- Stage 4 is complete on its isolated branch. Stage 5 release preparation has NOT started; wait for explicit user authorization.
+- No merge to main, release, deployment, or Staging/Production database access occurred. All stateful test databases/containers were disposable CI resources and were cleaned up.
+- The pre-existing dirty root worktree at D:\Work\project\AI-Employee was inspected but left untouched.
+- Issue #1350 remains OPEN. P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding; this stage sequence does not close that separate finish-line issue.
+- GitHub previously reported 4 security alerts on default branch (1 critical, 2 high, 1 low); Stage 4 did not remediate them.
+
+The Stage 3 checkpoint and older dated snapshots below remain historical; this checkpoint supersedes their current-stage claims.
+
 # Stage 3 core-feature test checkpoint - verified 2026-12-18
 
 Repository: ijoolaie/AI-Employee
@@ -25,7 +70,7 @@ CI run: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCES
 ## Remaining project gates and limits
 
 - Stage 1 ARM64 compatibility and Stage 2 production-like ARM64 integration remain complete.
-- Stage 3 core-feature tests are complete. Stage 4 has not started and is not authorized until the user explicitly requests it.
+- Stage 3 core-feature tests and Stage 4 extended-stability tests are complete on isolated branches. Stage 5 release preparation has not started and requires explicit user authorization.
 - Issue #1350 remains OPEN. This project-sequence Stage 3 pass is not the Issue #1350 P3 finish-line gate: P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding. Do not claim final Multi-Vendor acceptance or production readiness.
 - Live open-PR inventory: 17 total (14 Dependabot, 3 other). All 14 Dependabot PR checks are green. PR #1511 has a failing frontend E2E assertion (expected Vendor portal, rendered Vendor management dashboard); PR #1452 checks are green but its navigation item is reported unreachable; PR #1451 remains a stale Draft with overlap against merged PR #1457. No PR was merged or closed.
 - GitHub reported 4 security alerts on the default branch (1 critical, 2 high, 1 low); Stage 3 did not remediate them.
