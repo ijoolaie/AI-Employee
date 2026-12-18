@@ -1,3 +1,16 @@
+# Stage 5 release preparation — current handoff checkpoint (2026-12-18)
+
+- Preparation branch: `chore/arm64-stage5-release-preparation-20261218`.
+- Stage 4 tested source/workflow SHA: `72516bb31156b580d0df3fc55cf936954ad0ae97`; Stage 4 docs HEAD: `3d853b4cafad4c9538fab623356d68ea80f027db`.
+- Current main remains `ff9c6b128acbc2cffaedcf9195820d15dcfe5106`; Stages 3/4 remain isolated and unmerged.
+- Latest published release remains `v1.4.17` at `b403c0dcdea579e017738a6fdea138c2b1a2999c`. `v1.4.18` is provisional, not reserved or tagged.
+- Stage 5 preflight record: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+- Decision: NO-GO / BLOCKED. No exact-candidate Production Certification, product acceptance closure, fresh security-alert disposition, or package build evidence yet.
+- Manual release workflow dispatch publishes assets and may create the GitHub Release; it was not invoked. No tag, release, artifact, merge, or deployment was created.
+- Stage 6 deployment: NOT STARTED; requires separate explicit authorization.
+
+---
+
 # Current master handoff - verified 2026-12-18
 
 Repository: ijoolaie/AI-Employee
