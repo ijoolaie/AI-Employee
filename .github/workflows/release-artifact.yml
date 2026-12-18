@@ -167,7 +167,8 @@ jobs:
           assert manifest["source_commit_sha"] == expected, manifest
           assert edition["vendor_commit_sha"] == expected, edition
           assert manifest["release_version"] == os.environ["VERSION"]
-          assert edition["vendor_release_tag"] == os.environ["VERSION"]
+          assert edition["vendor_release_version"] == os.environ["VERSION"]
+          assert edition["vendor_release_tag"] == manifest["source_tag"]
           print(f"PREPARED_ARTIFACT_IDENTITY=PASS sha={expected}")
           PY
 
@@ -246,6 +247,7 @@ jobs:
           assert runtime["source_commit_sha"] == expected, runtime
           assert runtime["source_tag"] == version, runtime
           assert editions["vendor_commit_sha"] == expected, editions
+          assert editions["vendor_release_version"] == version, editions
           assert editions["vendor_release_tag"] == version, editions
           archives = list((Path("dist/editions") / version).glob("*/*.tar.gz"))
           assert len(archives) == 4, [str(p) for p in archives]
