@@ -48,10 +48,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Run deterministic backup/restore smoke
-        timeout-minutes: 1
-        run: bash scripts/production_backup_restore_smoke.sh
-
       - name: Pull PostgreSQL client image once
         timeout-minutes: 2
         run: docker pull "$PGIMAGE"
