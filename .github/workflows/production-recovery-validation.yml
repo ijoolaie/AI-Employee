@@ -50,7 +50,7 @@ jobs:
 
       - name: Run deterministic backup/restore smoke
         timeout-minutes: 1
-        run: sh scripts/production_backup_restore_smoke.sh
+        run: bash scripts/production_backup_restore_smoke.sh
 
       - name: Pull PostgreSQL client image once
         timeout-minutes: 2
