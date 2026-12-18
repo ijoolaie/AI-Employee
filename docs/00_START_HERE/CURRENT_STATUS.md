@@ -1,3 +1,17 @@
+# Stage 5 release preparation checkpoint — preflight NO-GO (2026-12-18)
+
+Repository: ijoolaie/AI-Employee
+Preparation branch: `chore/arm64-stage5-release-preparation-20261218`
+Stage 4 CI-tested source/workflow SHA: `72516bb31156b580d0df3fc55cf936954ad0ae97`
+Stage 4 documentation HEAD: `3d853b4cafad4c9538fab623356d68ea80f027db`
+Current main: `ff9c6b128acbc2cffaedcf9195820d15dcfe5106` (unchanged)
+Latest published release: `v1.4.17` / `b403c0dcdea579e017738a6fdea138c2b1a2999c`
+Stage 5 record: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`
+
+Stage 5 has started. The release-preparation audit is recorded, but the candidate is NO-GO: Stage 3/4 are still unmerged; exact-candidate Production Certification has not run; Issue #1350 product acceptance gates remain open; security-alert details need fresh review. The current release workflow's manual dispatch publishes a GitHub Release, so it was not invoked. No tag, release, artifact, merge or deployment was created. Stage 6 remains NOT STARTED and separately gated.
+
+---
+
 # Stage 4 extended stability checkpoint - verified 2026-12-18
 
 Repository: ijoolaie/AI-Employee
