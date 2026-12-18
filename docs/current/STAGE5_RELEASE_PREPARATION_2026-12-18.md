@@ -21,7 +21,7 @@ This checkpoint completes the safe, read-only release-preparation audit and reco
 - Stage 4's ten extended-stability gates passed; their evidence and limitations are recorded in `docs/00_START_HERE/CURRENT_STATUS.md`.
 - `main` remains at `ff9c6b128acbc2cffaedcf9195820d15dcfe5106`. The Stage 3/4 work is on isolated, unmerged branches. Therefore the proposed candidate source is the Stage 4 branch, not current `main`.
 - Existing release tooling has an exact-ref checkout, commit-identity verification, Alembic single-head check, runtime packaging, edition packaging, checksum validation, and artifact upload.
-- Existing release packaging workflow also executes `gh release create` / `gh release upload`. A manual dispatch is therefore a publishing operation, not a harmless dry-run. It was not invoked.
+- The workflow was not dispatched because the available GitHub connector does not expose a workflow-dispatch action. Therefore the new prepare-only/publish path is implemented but not yet runtime-verified by a GitHub Actions run.
 - Release metadata confirms `v1.4.17` remains the latest published release. The backend/frontend package version `1.1.1` and API version `1.0.0-rc.8` are separate internal metadata values; they must not be blindly rewritten to the product release version.
 
 ## Release blockers
@@ -42,8 +42,8 @@ This checkpoint completes the safe, read-only release-preparation audit and reco
 - [ ] Merge the approved candidate source to `main` after separate review/authorization.
 - [ ] Resolve or explicitly disposition the Issue #1350 product acceptance gates.
 - [ ] Re-review and disposition current default-branch security alerts.
-- [ ] Run dedicated Production Certification on the exact immutable candidate SHA.
-- [ ] Build runtime and all edition packages from that same SHA; verify manifest, migration head, checksums, and secret exclusion.
+- [ ] Run dedicated Production Certification on the exact immutable candidate SHA and retain its successful `production-certification-evidence-<version>-<sha>` artifact/run ID.
+- [ ] Run `prepare-only` from that same SHA; verify runtime and all edition packages, manifests, migration head, checksums, secret exclusion, and certification evidence reference.
 - [ ] Generate and review release notes and delivery manifest.
 - [ ] Obtain explicit release-publication authorization before creating a tag or publishing assets.
 
