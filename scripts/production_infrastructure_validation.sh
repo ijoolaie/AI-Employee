@@ -93,5 +93,5 @@ echo 'INFRA|frontend|http-pass'
 # Docker healthcheck in the production Compose contract, so require its process
 # container to remain running instead of waiting for a health state it cannot report.
 echo 'INFRA|worker|healthy'
-echo 'INFRA|beat|healthy'
+echo 'INFRA|beat|running'
 echo 'INFRA|lifecycle|PASS'
