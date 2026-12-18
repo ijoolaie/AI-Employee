@@ -6,17 +6,29 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'Prepare and upload review artifacts, or publish a certified tagged release'
+        required: true
+        type: choice
+        options:
+          - prepare-only
+          - publish
+        default: prepare-only
       version:
-        description: 'Release version to package, e.g. v1.2.0'
+        description: 'Release version, e.g. v1.4.18'
         required: true
         type: string
       ref:
-        description: 'Exact branch, tag, or commit SHA to package'
+        description: 'Exact branch, tag, or commit SHA to package; publish requires refs/tags/<version>'
         required: true
+        type: string
+      certification_evidence:
+        description: 'Repository path to exact-SHA Production Certification evidence (required for publish)'
+        required: false
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-artifact-${{ github.ref }}
@@ -26,24 +38,43 @@ env:
   PYTHONPATH: ${{ github.workspace }}/backend
 
 jobs:
-  build-release:
+  prepare:
+    name: Build and verify release artifacts (no publication)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    outputs:
+      mode: ${{ steps.release.outputs.mode }}
+      version: ${{ steps.release.outputs.version }}
+      release_ref: ${{ steps.release.outputs.release_ref }}
+      commit_sha: ${{ steps.identity.outputs.commit_sha }}
     steps:
-      - name: Determine release version and exact release ref
+      - name: Determine release mode, version and exact ref
         id: release
         shell: bash
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            mode="prepare-only"
             version="${GITHUB_REF_NAME}"
             release_ref="${GITHUB_REF}"
           else
-            version="${{ inputs.version }}"
-            release_ref="${{ inputs.ref }}"
+            mode="${INPUT_MODE}"
+            version="${INPUT_VERSION}"
+            release_ref="${INPUT_REF}"
           fi
-          [[ "$version" == v* ]] || { echo "Release version must start with v"; exit 1; }
+          [[ "$mode" == "prepare-only" || "$mode" == "publish" ]] || { echo "Unsupported release mode: $mode"; exit 1; }
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || { echo "Invalid release version: $version"; exit 1; }
           [[ -n "$release_ref" ]] || { echo "Release ref must not be empty"; exit 1; }
+          if [[ "$mode" == "publish" ]]; then
+            [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || { echo "Publish is allowed only by explicit workflow_dispatch"; exit 1; }
+            [[ "$release_ref" == "refs/tags/$version" ]] || { echo "Publish requires exact ref refs/tags/$version"; exit 1; }
+            [[ -n "${{ inputs.certification_evidence }}" ]] || { echo "Publish requires a certification evidence path"; exit 1; }
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release_ref=$release_ref" >> "$GITHUB_OUTPUT"
 
@@ -54,15 +85,27 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Verify checked-out commit identity
+      - name: Verify checked-out commit identity and certification reference
+        id: identity
         shell: bash
+        env:
+          MODE: ${{ steps.release.outputs.mode }}
+          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_REF: ${{ steps.release.outputs.release_ref }}
+          CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
         run: |
           set -euo pipefail
           checked_out_sha="$(git rev-parse HEAD)"
-          echo "Release version: ${{ steps.release.outputs.version }}"
-          echo "Release ref: ${{ steps.release.outputs.release_ref }}"
+          echo "Release mode: $MODE"
+          echo "Release version: $VERSION"
+          echo "Release ref: $RELEASE_REF"
           echo "Release commit: $checked_out_sha"
-          echo "release_commit=$checked_out_sha" >> "$GITHUB_ENV"
+          if [[ "$MODE" == "publish" ]]; then
+            tag_sha="$(git rev-parse "refs/tags/$VERSION^{commit}")"
+            [[ "$tag_sha" == "$checked_out_sha" ]] || { echo "Tag does not resolve to checked-out candidate SHA"; exit 1; }
+            [[ -f "$CERTIFICATION_EVIDENCE" ]] || { echo "Certification evidence file not found: $CERTIFICATION_EVIDENCE"; exit 1; }
+          fi
+          echo "commit_sha=$checked_out_sha" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -79,21 +122,27 @@ jobs:
         run: python -m pytest backend/tests/test_phase6_edition_profiles.py -q
 
       - name: Build immutable runtime package
-        run: python scripts/build_release_package.py "${{ steps.release.outputs.version }}"
+        env:
+          CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
+        run: |
+          set -euo pipefail
+          args=("${{ steps.release.outputs.version }}")
+          if [[ -n "$CERTIFICATION_EVIDENCE" ]]; then
+            args+=(--certification-evidence "$CERTIFICATION_EVIDENCE")
+          fi
+          python scripts/build_release_package.py "${args[@]}"
 
       - name: Generate release notes from exact release ref
         shell: bash
         run: |
           set -euo pipefail
-          notes_tool_commit="396d17dbec5cf5a8b67f346c9e497ea7f60f1f44"
-          git show "${notes_tool_commit}:scripts/generate_release_notes.py" > /tmp/generate_release_notes.py
-          python /tmp/generate_release_notes.py "${{ steps.release.outputs.version }}"
+          python scripts/generate_release_notes.py "${{ steps.release.outputs.version }}"
 
       - name: Build Vendor, Self-Hosted, Reseller and Customer packages
         run: |
           python scripts/build_edition_packages.py \
             "${{ steps.release.outputs.version }}" \
-            "$release_commit" \
+            "${{ steps.identity.outputs.commit_sha }}" \
             --out "dist/editions/${{ steps.release.outputs.version }}"
 
       - name: Verify base package checksum
@@ -103,43 +152,125 @@ jobs:
       - name: Verify four edition packages
         run: python scripts/validate_edition_packages.py "dist/editions/${{ steps.release.outputs.version }}"
 
-      - name: Upload base runtime package
+      - name: Verify prepared artifact identity
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED_SHA: ${{ steps.identity.outputs.commit_sha }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          manifest = json.loads((Path("dist/release") / os.environ["VERSION"] / "RELEASE-MANIFEST.json").read_text())
+          edition = json.loads((Path("dist/editions") / os.environ["VERSION"] / "EDITION-RELEASE-MANIFEST.json").read_text())
+          expected = os.environ["EXPECTED_SHA"]
+          assert manifest["source_commit_sha"] == expected, manifest
+          assert edition["vendor_commit_sha"] == expected, edition
+          assert manifest["release_version"] == os.environ["VERSION"]
+          assert edition["vendor_release_tag"] == os.environ["VERSION"]
+          print(f"PREPARED_ARTIFACT_IDENTITY=PASS sha={expected}")
+          PY
+
+      - name: Upload reviewable runtime package and release notes
         uses: actions/upload-artifact@v4
         with:
           name: ai-employee-${{ steps.release.outputs.version }}-runtime
-          path: |
-            dist/release/*.tar.gz
-            dist/release/SHA256SUMS
-            dist/release/RELEASE_NOTES.md
+          path: dist/release/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 30
 
-      - name: Upload four edition packages
+      - name: Upload reviewable four-edition packages
         uses: actions/upload-artifact@v4
         with:
           name: ai-employee-${{ steps.release.outputs.version }}-editions
           path: dist/editions/${{ steps.release.outputs.version }}/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 30
 
-      - name: Publish release assets
+  publish:
+    name: Publish previously prepared certified tag
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout the exact immutable release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.release_ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Re-verify tag and commit identity
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-parse "refs/tags/$VERSION^{commit}")"
+          [[ "$actual_sha" == "$EXPECTED_SHA" && "$tag_sha" == "$EXPECTED_SHA" ]] || {
+            echo "Prepared artifact SHA, checked-out SHA and tag SHA must be identical"
+            exit 1
+          }
+
+      - name: Download prepared runtime package
+        uses: actions/download-artifact@v4
+        with:
+          name: ai-employee-${{ needs.prepare.outputs.version }}-runtime
+          path: dist/release
+
+      - name: Download prepared edition packages
+        uses: actions/download-artifact@v4
+        with:
+          name: ai-employee-${{ needs.prepare.outputs.version }}-editions
+          path: dist/editions/${{ needs.prepare.outputs.version }}
+
+      - name: Verify prepared artifacts before publication
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          version = os.environ["VERSION"]
+          expected = os.environ["EXPECTED_SHA"]
+          runtime = json.loads((Path("dist/release") / version / "RELEASE-MANIFEST.json").read_text())
+          editions = json.loads((Path("dist/editions") / version / "EDITION-RELEASE-MANIFEST.json").read_text())
+          assert runtime["source_commit_sha"] == expected, runtime
+          assert runtime["source_tag"] == version, runtime
+          assert editions["vendor_commit_sha"] == expected, editions
+          assert editions["vendor_release_tag"] == version, editions
+          archives = list((Path("dist/editions") / version).glob("*/*.tar.gz"))
+          assert len(archives) == 4, [str(p) for p in archives]
+          assert (Path("dist/release") / "RELEASE_NOTES.md").is_file()
+          print(f"PUBLISH_INPUTS_VERIFIED=PASS sha={expected}")
+          PY
+
+      - name: Create immutable GitHub Release and upload verified assets
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          version="${{ steps.release.outputs.version }}"
-          release_dir="dist/editions/${version}"
-          mapfile -t edition_assets < <(find "$release_dir" -mindepth 2 -maxdepth 2 -type f -name '*.tar.gz' | sort)
-          [[ "${#edition_assets[@]}" -eq 4 ]] || { echo "expected four edition archives, found ${#edition_assets[@]}"; exit 1; }
-          if ! gh release view "$version" >/dev/null 2>&1; then
-            gh release create "$version" \
-              --title "$version" \
-              --notes-file "dist/release/RELEASE_NOTES.md"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists; refusing to overwrite or clobber assets"
+            exit 1
           fi
-          gh release upload "$version" \
+          mapfile -t edition_assets < <(find "dist/editions/$VERSION" -mindepth 2 -maxdepth 2 -type f -name '*.tar.gz' | sort)
+          [[ "${#edition_assets[@]}" -eq 4 ]] || { echo "expected four edition archives, found ${#edition_assets[@]}"; exit 1; }
+          gh release create "$VERSION" \
             "${edition_assets[@]}" \
-            "$release_dir/EDITION-RELEASE-MANIFEST.json" \
+            "dist/editions/$VERSION/EDITION-RELEASE-MANIFEST.json" \
             dist/release/*.tar.gz \
             dist/release/SHA256SUMS \
-            --clobber
+            dist/release/RELEASE_NOTES.md \
+            --title "$VERSION" \
+            --notes-file "dist/release/RELEASE_NOTES.md" \
+            --verify-tag
