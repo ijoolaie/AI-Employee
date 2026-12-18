@@ -2,7 +2,7 @@
 
 Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
 Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
-Stage 4 HEAD: 72516bb31156b580d0df3fc55cf936954ad0ae97
+CI-tested source/workflow SHA: 72516bb31156b580d0df3fc55cf936954ad0ae97; later branch commits are documentation-only.
 Stage 4 full CI: run 50322821540 SUCCESS; 10 distinct stability gates passed, with HA repeated twice and load repeated three times.
 
 1. Stage 1 ARM64 compatibility proof: COMPLETE.

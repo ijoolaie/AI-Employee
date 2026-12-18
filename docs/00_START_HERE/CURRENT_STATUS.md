@@ -3,7 +3,7 @@
 Repository: ijoolaie/AI-Employee
 Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106 (unchanged)
 Stage 4 branch: chore/arm64-stage4-extended-stability-20261218
-Stage 4 HEAD: 72516bb31156b580d0df3fc55cf936954ad0ae97
+CI-tested source/workflow SHA: 72516bb31156b580d0df3fc55cf936954ad0ae97; later branch commits are documentation-only.
 Full CI on exact Stage 4 HEAD: https://github.com/ijoolaie/AI-Employee/actions/runs/50322821540 (SUCCESS)
 
 ## Stage 4 verified results
