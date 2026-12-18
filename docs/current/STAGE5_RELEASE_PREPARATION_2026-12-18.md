@@ -3,7 +3,7 @@
 **Verified:** 2026-12-18  
 **Repository:** `ijoolaie/AI-Employee`  
 **Preparation branch:** `chore/arm64-stage5-release-preparation-20261218`  
-**Current Stage 5 head:** `353888bbaffc094732ed0a42b8028994181e6d35`  
+**CI-tested Stage 5 source/workflow SHA:** `353888bbaffc094732ed0a42b8028994181e6d35`  
 **Draft PR:** [#1524](https://github.com/ijoolaie/AI-Employee/pull/1524) — open, do not merge  
 **Base:** Stage 4 documentation HEAD `3d853b4cafad4c9538fab623356d68ea80f027db`  
 **Stage 4 CI-tested source/workflow SHA:** `72516bb31156b580d0df3fc55cf936954ad0ae97`  
