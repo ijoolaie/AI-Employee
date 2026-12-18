@@ -8,7 +8,7 @@
 6. Dispatch `prepare-only` on that exact SHA; verify runtime + four edition packages, manifests, single migration head, checksums, secret exclusion, and certification evidence.
 7. Review release notes/manifest and obtain separate explicit authorization before tag and publish. Stage 6 deployment remains separately gated.
 
-Stage 5 implementation: separate `prepare-only` and explicit manual `publish` modes are committed on `chore/arm64-stage5-release-preparation-20261218`. Workflow runtime verification remains NOT RUN because workflow dispatch is not exposed by the available connector. Candidate admission remains NO-GO pending the gates above. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+Stage 5 implementation: separate `prepare-only` and explicit manual `publish` modes are committed on `chore/arm64-stage5-release-preparation-20261218`. Draft PR #1524 has 25/25 triggered workflows green on exact source/workflow SHA `353888bbaffc094732ed0a42b8028994181e6d35` (CI run 50349275888). Release workflow runtime verification remains NOT RUN because workflow dispatch is not exposed by the available connector. Candidate admission remains NO-GO pending the gates above. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
 
 
 ---
