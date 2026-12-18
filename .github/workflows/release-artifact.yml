@@ -2,6 +2,8 @@ name: Release Artifact
 
 on:
   push:
+    branches:
+      - 'chore/arm64-stage5-release-preparation-20261218'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -60,10 +62,14 @@ jobs:
           INPUT_CERTIFICATION_RUN_ID: ${{ inputs.certification_run_id }}
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF_TYPE}" == "tag" ]]; then
             mode="prepare-only"
             version="${GITHUB_REF_NAME}"
             release_ref="${GITHUB_REF}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/chore/arm64-stage5-release-preparation-20261218" ]]; then
+            mode="prepare-only"
+            version="v1.4.18"
+            release_ref="${GITHUB_SHA}"
           else
             mode="${INPUT_MODE}"
             version="${INPUT_VERSION}"
