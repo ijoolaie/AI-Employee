@@ -1,3 +1,39 @@
+# Stage 3 core-feature test checkpoint - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Stage 3 branch: chore/arm64-stage3-core-feature-tests-20261218
+Stage 3 HEAD: 017a3f92b4badbbb7fbca875a0cc259397bcb17d (16 commits ahead of main, 0 behind; not merged)
+CI run: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCESS)
+
+## Verified Stage 3 results
+
+- Backend: 2,103 passed, 1 deselected, 0 failed; 20 warnings; 53.83 seconds.
+- The one deselected test is marked requires_ocr; the existing CI selector excludes that marker. Stage 1 verified the ARM64 OCR runtime and Persian language pack, but this Stage 3 run does not claim the OCR test itself ran.
+- Frontend contract tests: 150 passed, 0 failed.
+- Frontend unit tests: 93 passed across 16 test files.
+- Playwright browser regressions: 12 passed; desktop/mobile review screenshots uploaded as CI artifacts.
+- Frontend lint and production build passed.
+- Alembic upgrade/consistency passed. Isolated support, commercial-license and Vendor-lifecycle PostgreSQL databases were provisioned and migrated. Vendor subtree user lifecycle HTTP regression and concurrent outbox dead-letter replay regression both passed.
+
+## Stage 3 test-harness corrections
+
+- .github/workflows/ci.yml now exposes loopback port 15436 and provisions/migrates a disposable PostgreSQL 16 database ai_employee_lifecycle_test for the Vendor lifecycle regression.
+- backend/tests/test_outbox_replay_concurrency_postgres.py now accepts the same dedicated lifecycle database/port. The first run exposed this missing allowlist entry; the corrected exact-head run above passed.
+- Stage 3 changed CI/test harness only. No application runtime behavior was changed.
+
+## Remaining project gates and limits
+
+- Stage 1 ARM64 compatibility and Stage 2 production-like ARM64 integration remain complete.
+- Stage 3 core-feature tests are complete. Stage 4 has not started and is not authorized until the user explicitly requests it.
+- Issue #1350 remains OPEN. This project-sequence Stage 3 pass is not the Issue #1350 P3 finish-line gate: P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding. Do not claim final Multi-Vendor acceptance or production readiness.
+- Live open-PR inventory: 17 total (14 Dependabot, 3 other). All 14 Dependabot PR checks are green. PR #1511 has a failing frontend E2E assertion (expected Vendor portal, rendered Vendor management dashboard); PR #1452 checks are green but its navigation item is reported unreachable; PR #1451 remains a stale Draft with overlap against merged PR #1457. No PR was merged or closed.
+- GitHub reported 4 security alerts on the default branch (1 critical, 2 high, 1 low); Stage 3 did not remediate them.
+- No main merge, deployment, release, or Staging/Production database access occurred. All PostgreSQL test databases were disposable CI services.
+- The pre-existing dirty root worktree at D:\Work\project\AI-Employee was left untouched; Stage 3 work was isolated under .worktrees/stage3-core-feature-tests-20261218.
+
+The older dated snapshots below remain historical; this checkpoint supersedes their current-state claims where they differ.
+
 # Current verified status — 2026-11-22
 
 Repository: ijoolaie/AI-Employee

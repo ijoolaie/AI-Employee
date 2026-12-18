@@ -1,3 +1,50 @@
+# Current master handoff - verified 2026-12-18
+
+Repository: ijoolaie/AI-Employee
+Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Active tracker: https://github.com/ijoolaie/AI-Employee/issues/1350 (OPEN)
+Stage 3 branch: chore/arm64-stage3-core-feature-tests-20261218
+Stage 3 HEAD: 017a3f92b4badbbb7fbca875a0cc259397bcb17d
+Worktree: .worktrees/stage3-core-feature-tests-20261218
+CI evidence: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCESS)
+
+## Stage sequence status
+
+| Stage | Status |
+|---|---|
+| 1. ARM64 compatibility proof | Complete |
+| 2. Production-like ARM64 integration | Complete |
+| 3. Core-feature tests | Complete |
+| 4. Extended stability tests | Not started; explicit user authorization required |
+| 5. Release preparation | Not started |
+| 6. Real deployment | Not started |
+| 7. Final handoff | Not started |
+
+## Stage 3 evidence
+
+- Backend full CI suite: 2,103 passed, 1 deselected, 0 failed, 20 warnings, 53.83s. The deselected case is the existing requires_ocr marker exclusion.
+- Frontend contract: 150 passed; frontend unit: 93 passed; Playwright: 12 passed.
+- Lint and production build passed.
+- Alembic upgrade and consistency passed on disposable databases.
+- Vendor lifecycle acceptance was initially skipped because CI did not provision its dedicated PostgreSQL database. The Stage 3 CI workflow now provisions/migrates ai_employee_lifecycle_test on loopback port 15436; both the Vendor subtree user lifecycle HTTP test and the concurrent outbox replay test passed on the final run.
+- Stage 3 changed only .github/workflows/ci.yml and the URL guard in backend/tests/test_outbox_replay_concurrency_postgres.py; no application runtime code changed.
+
+## Git and environment safety
+
+- Stage 3 branch is 16 commits ahead of origin/main and 0 behind. It is pushed to origin but has not been merged or opened as a PR.
+- origin/main remains at ff9c6b128acbc2cffaedcf9195820d15dcfe5106.
+- All PostgreSQL test databases were disposable CI services. No Staging/Production PostgreSQL or Redis was accessed; no deployment or release occurred.
+- The pre-existing dirty root checkout D:\Work\project\AI-Employee was preserved. Stage 3 used a separate worktree under the project root.
+
+## Outstanding gates
+
+- Issue #1350 remains OPEN. The Stage 3 project-sequence pass is not the Issue #1350 P3 final finish-line gate. P1 human portal UX acceptance and P2 audit/migration closeout remain outstanding; do not claim final acceptance.
+- Open PR inventory: 14 Dependabot PRs with green checks; #1511 has one failing frontend E2E heading assertion; #1452 has green checks but unresolved unreachable navigation; #1451 is a stale Draft with overlap against merged #1457. No PRs were merged or closed.
+- GitHub reported 4 default-branch security alerts (1 critical, 2 high, 1 low); not addressed in Stage 3.
+- Do not begin Stage 4, merge to main, release, deploy, or mutate persistent/Staging/Production data until separately authorized.
+
+The previous 2026-11-21 checkpoint and older handoff snapshots remain historical below.
+
 # Current master handoff - verified 2026-11-21
 
 Repository: ijoolaie/AI-Employee

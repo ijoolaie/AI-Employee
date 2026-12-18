@@ -1,3 +1,19 @@
+# Current priorities - verified 2026-12-18
+
+Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
+Current isolated verification branch: chore/arm64-stage3-core-feature-tests-20261218 at 017a3f92b4badbbb7fbca875a0cc259397bcb17d.
+Stage 3 core-feature CI: run 50318124472 SUCCESS (2,103 backend passed; 150 frontend contract passed; 93 frontend unit passed; 12 Playwright passed; lint/build/migrations passed).
+
+1. Stage 1 ARM64 compatibility proof: COMPLETE.
+2. Stage 2 ARM64 production-like integration: COMPLETE.
+3. Stage 3 core-feature tests: COMPLETE on the isolated branch; not merged to main.
+4. Stage 4 extended stability tests: NOT STARTED; wait for explicit user authorization.
+5. Issue #1350 remains OPEN. Keep its separate finish-line order: P0 open-PR dispositions, P1 human portal UX acceptance, P2 existing audit attribution and synthetic migration compatibility closeout, then P3 one bounded final technical/required-CI pass, then P4 evidence publication and closure. The Stage 3 project-sequence pass does not bypass P1/P2 or close Issue #1350.
+
+Open PR disposition snapshot: 14 Dependabot PRs have green checks and remain unmerged; #1511 is held for its failing frontend E2E heading assertion; #1452 is held for unresolved human UX/navigation acceptance; #1451 remains Draft pending final overlap/diff disposition against merged #1457. No merge/close action was taken.
+
+Permanent constraints: no main merge, release, deployment, persistent database mutation, Staging/Production access, or Stage 4 work without the required authorization. Preserve unrelated dirty worktrees.
+
 # Current priorities — fixed finish-line plan (verified 2026-11-22)
 
 Current main: `f41cd870e64def364b11cb6b8b7e2d7390052d0e`
