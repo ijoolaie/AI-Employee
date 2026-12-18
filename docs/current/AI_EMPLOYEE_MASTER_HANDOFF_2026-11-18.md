@@ -4,10 +4,13 @@
 - Stage 4 tested source/workflow SHA: `72516bb31156b580d0df3fc55cf936954ad0ae97`; Stage 4 docs HEAD: `3d853b4cafad4c9538fab623356d68ea80f027db`.
 - Current main remains `ff9c6b128acbc2cffaedcf9195820d15dcfe5106`; Stages 3/4 remain isolated and unmerged.
 - Latest published release remains `v1.4.17` at `b403c0dcdea579e017738a6fdea138c2b1a2999c`. `v1.4.18` is provisional, not reserved or tagged.
-- Stage 5 preflight record: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
-- Decision: NO-GO / BLOCKED. No exact-candidate Production Certification, product acceptance closure, fresh security-alert disposition, or package build evidence yet.
-- Manual release workflow dispatch publishes assets and may create the GitHub Release; it was not invoked. No tag, release, artifact, merge, or deployment was created.
+- Stage 5 report: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+- Release workflow split implemented: prepare-only builds/verifies review artifacts without publishing; publish is manual-only, requires an existing exact tag and successful exact-SHA Production Certification run/artifact, and refuses release overwrite.
+- Runtime/edition manifests now separate release version from actual source tag; untagged preparation artifacts correctly record a null source tag.
+- Workflow runtime verification is NOT RUN because the available GitHub connector does not expose workflow dispatch. No tag, release, artifact, merge, or deployment was created.
+- Stage 5 remains BLOCKED pending exact-SHA certification, Stage 3/4 review/merge decision, Issue #1350 acceptance, fresh security review, and successful prepare-only artifact verification.
 - Stage 6 deployment: NOT STARTED; requires separate explicit authorization.
+
 
 ---
 
@@ -29,7 +32,7 @@ Full CI evidence on exact HEAD: https://github.com/ijoolaie/AI-Employee/actions/
 | 2. Production-like ARM64 integration | Complete |
 | 3. Core-feature tests | Complete |
 | 4. Extended stability tests | Complete |
-| 5. Release preparation | Not started; explicit user authorization required |
+| 5. Release preparation | In progress; prepare/publish workflow split implemented, runtime verification and candidate admission blocked |
 | 6. Real deployment | Not started |
 | 7. Final handoff | Not started |
 
