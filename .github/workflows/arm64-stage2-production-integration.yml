@@ -1,0 +1,169 @@
+name: ARM64 Stage 2 Production Integration
+
+on:
+  push:
+    branches:
+      - chore/arm64-stage2-production-integration-20261218
+    paths:
+      - 'docker-compose.production.yml'
+      - 'docker-compose.local-production.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'scripts/production_infrastructure_validation.sh'
+      - 'scripts/production_backup_restore_smoke.sh'
+      - 'scripts/production_migrate.sh'
+      - '.github/workflows/arm64-stage2-production-integration.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-stage2-production-integration
+  cancel-in-progress: false
+
+jobs:
+  production-integration:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      COMPOSE_PROJECT_NAME: ai-employee-arm64-stage2
+      ENV_FILE: .env.production
+      COMPOSE_FILE: docker-compose.production.yml
+      LOCAL_OVERRIDE: docker-compose.local-production.yml
+      APP_ENV: production
+      DEBUG: 'false'
+      RATE_LIMIT_ENABLED: 'true'
+      RATE_LIMIT_FAIL_CLOSED: 'true'
+      LOCAL_PRODUCTION_POSTGRES_PORT: '15432'
+      LOCAL_PRODUCTION_REDIS_PORT: '16379'
+      LOCAL_PRODUCTION_API_PORT: '18000'
+      LOCAL_PRODUCTION_FRONTEND_PORT: '13000'
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Prove native ARM64 Docker host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "aarch64"
+          test "$(docker info --format '{{.Architecture}}')" = "aarch64"
+
+      - name: Create isolated ephemeral production environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          PG_USER=stage2_ci
+          PG_PASS="$(openssl rand -hex 24)"
+          PG_DB=stage2_ci_db
+          REDIS_PASS="$(openssl rand -hex 24)"
+          APP_SECRET="$(openssl rand -hex 32)"
+          DB_URL="postgresql+asyncpg://${PG_USER}:${PG_PASS}@postgres:5432/${PG_DB}"
+          DB_SYNC="postgresql://${PG_USER}:${PG_PASS}@postgres:5432/${PG_DB}"
+          REDIS_URL="redis://:${REDIS_PASS}@redis:6379/0"
+          BROKER_URL="redis://:${REDIS_PASS}@redis:6379/1"
+          RESULT_URL="redis://:${REDIS_PASS}@redis:6379/2"
+          cat > .env.production <<EOF
+          POSTGRES_USER=${PG_USER}
+          POSTGRES_PASSWORD=${PG_PASS}
+          POSTGRES_DB=${PG_DB}
+          SECRET_KEY=${APP_SECRET}
+          DATABASE_URL=${DB_URL}
+          DATABASE_URL_SYNC=${DB_SYNC}
+          REDIS_PASSWORD=${REDIS_PASS}
+          REDIS_URL=${REDIS_URL}
+          CELERY_BROKER_URL=${BROKER_URL}
+          CELERY_RESULT_BACKEND=${RESULT_URL}
+          CORS_ORIGINS=["http://127.0.0.1:13000"]
+          FRONTEND_BASE_URL=http://127.0.0.1:13000
+          FRONTEND_APP_URL=http://127.0.0.1:13000
+          DEFAULT_VENDOR_TENANT_SLUG=ci-default-vendor
+          NEXT_PUBLIC_API_URL=http://127.0.0.1:18000/api/v1
+          LM_STUDIO_BASE_URL=https://ai.example.test/v1
+          SMTP_ALLOWED_RECIPIENT_DOMAINS=[]
+          STRIPE_PRICE_MAP={}
+          EOF
+          chmod 600 .env.production
+          {
+            echo "POSTGRES_USER=${PG_USER}"
+            echo "POSTGRES_PASSWORD=${PG_PASS}"
+            echo "POSTGRES_DB=${PG_DB}"
+            echo "REDIS_PASSWORD=${REDIS_PASS}"
+            echo "SECRET_KEY=${APP_SECRET}"
+            echo "DATABASE_URL=${DB_URL}"
+            echo "DATABASE_URL_SYNC=${DB_SYNC}"
+            echo "REDIS_URL=${REDIS_URL}"
+            echo "CELERY_BROKER_URL=${BROKER_URL}"
+            echo "CELERY_RESULT_BACKEND=${RESULT_URL}"
+            echo "CORS_ORIGINS=[\"http://127.0.0.1:13000\"]"
+            echo "FRONTEND_BASE_URL=http://127.0.0.1:13000"
+            echo "FRONTEND_APP_URL=http://127.0.0.1:13000"
+            echo "DEFAULT_VENDOR_TENANT_SLUG=ci-default-vendor"
+            echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:18000/api/v1"
+            echo "LM_STUDIO_BASE_URL=https://ai.example.test/v1"
+            echo "SMTP_ALLOWED_RECIPIENT_DOMAINS=[]"
+            echo "STRIPE_PRICE_MAP={}"
+          } >> "$GITHUB_ENV"
+
+      - name: Validate production Compose contract
+        run: docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" config --quiet
+
+      - name: Build production images natively on ARM64
+        run: docker compose --parallel=4 --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" build api worker beat frontend
+
+      - name: Start PostgreSQL Redis and Storage Init
+        run: docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" up -d postgres redis storage-init
+
+      - name: Wait for infrastructure readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 40); do
+            pg_ready=$(docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && echo yes || echo no)
+            redis_ready=$(docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" exec -T redis redis-cli -a "$REDIS_PASSWORD" ping 2>/dev/null | grep -q PONG && echo yes || echo no)
+            storage_state=$(docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" ps --all --format json storage-init | jq -r 'if type=="array" then .[0].State // empty else .State // empty end')
+            if [[ "$pg_ready" == yes && "$redis_ready" == yes && "$storage_state" == exited ]]; then
+              echo "STAGE2|postgres|ready"
+              echo "STAGE2|redis|ready"
+              echo "STAGE2|storage-init|completed"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" ps --all
+          exit 1
+
+      - name: Apply and verify migrations
+        run: bash scripts/production_migrate.sh
+
+      - name: Bootstrap disposable default Vendor
+        shell: bash
+        run: |
+          set -euo pipefail
+          bootstrap_pass="$(openssl rand -hex 24)"
+          docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" run --rm --no-deps \
+            -e DEFAULT_VENDOR_BOOTSTRAP_TENANT_NAME="Stage 2 CI Vendor" \
+            -e DEFAULT_VENDOR_BOOTSTRAP_ADMIN_EMAIL="stage2-admin@example.invalid" \
+            -e DEFAULT_VENDOR_BOOTSTRAP_ADMIN_PASSWORD="$bootstrap_pass" \
+            api python scripts/bootstrap_default_vendor.py
+
+      - name: Start API Worker Beat and Frontend
+        run: docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" up -d api worker beat frontend
+
+      - name: Validate full lifecycle and persistence
+        run: bash scripts/production_infrastructure_validation.sh
+
+      - name: Validate backup and isolated restore
+        run: bash scripts/production_backup_restore_smoke.sh
+
+      - name: Capture service state and logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" ps --all
+          docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" logs --no-color --tail=250 api worker beat frontend postgres redis storage-init || true
+
+      - name: Tear down ephemeral Stage 2 stack
+        if: always()
+        run: docker compose --env-file .env.production -f docker-compose.production.yml -f docker-compose.local-production.yml -p "$COMPOSE_PROJECT_NAME" down --volumes --remove-orphans
