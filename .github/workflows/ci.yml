@@ -104,6 +104,32 @@ jobs:
         run: ruff check app tests
       - name: Validate regression and release gate contracts
         run: python scripts/validate_regression_release_gates.py
+      - name: Build and verify untagged prepare-only release packages
+        run: |
+          set -euo pipefail
+          version="v0.0.0-ci"
+          source_sha="$(git rev-parse HEAD)"
+          python scripts/validate_edition_profiles.py
+          python scripts/build_release_package.py "$version"
+          python scripts/build_edition_packages.py "$version" "$source_sha" --out "dist/editions/$version"
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          python scripts/validate_edition_packages.py "dist/editions/$version"
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          version = "v0.0.0-ci"
+          source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          runtime = json.loads((Path("dist/release") / version / "RELEASE-MANIFEST.json").read_text())
+          editions = json.loads((Path("dist/editions") / version / "EDITION-RELEASE-MANIFEST.json").read_text())
+          assert runtime["release_version"] == version
+          assert runtime["source_commit_sha"] == source_sha
+          assert runtime["source_tag"] is None
+          assert runtime["certification_evidence"] is None
+          assert editions["vendor_release_version"] == version
+          assert editions["vendor_commit_sha"] == source_sha
+          assert editions["vendor_release_tag"] is None
+          print(f"PREPARE_ONLY_PACKAGE_SMOKE=PASS sha={source_sha}")
+          PY
       - name: Validate incident response runbook contract
         run: python scripts/validate_incident_response_runbook.py
       - name: Diagnose Alembic heads
