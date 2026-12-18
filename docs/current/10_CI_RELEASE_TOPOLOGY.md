@@ -59,7 +59,7 @@ A PR must not automatically launch the entire release-grade certification stack.
 
 For `v*` tags, `release-artifact.yml` runs in **prepare-only** mode: verify immutable tag/revision identity, run package/edition checks, and retain review artifacts. A tag push never publishes a GitHub Release by itself.
 
-For publication, an operator must explicitly dispatch the workflow with `mode=publish`, the exact existing `refs/tags/<version>`, and a certification evidence path. The workflow re-verifies tag/commit/artifact identity, requires the prepare job to pass, refuses an existing release, and creates the release without clobbering assets. Only the publish job receives `contents: write`.
+For publication, an operator must explicitly dispatch the workflow with `mode=publish`, the exact existing `refs/tags/<version>`, and the successful exact-SHA Production Certification workflow run ID. The workflow re-verifies tag/commit/artifact identity, requires the prepare job to pass, refuses an existing release, and creates the release without clobbering assets. Only the publish job receives `contents: write`.
 
 ### Manual certification
 
@@ -113,7 +113,7 @@ The repository has three distinct truths:
 2. **Implementation truth:** `V1.5` is the active architecture/implementation baseline; current engineering commits do not inherit release certification.
 3. **External-production truth:** Stage 7 / Phase 14.10 remains pending until a real target is available and target-specific evidence exists.
 
-Therefore new implementation work must not silently relabel V1.4 as a released external-production version.
+Therefore new implementation work must not silently relabel V1.5 as a released external-production version.
 
 ## 8. Definition of done
 
