@@ -18,11 +18,7 @@ For an untagged preparation build, use a provisional version label. The manifest
 python scripts/build_release_package.py v1.4.18
 ```
 
-For a published release, build from the exact immutable tag. The workflow accepts the successful Production Certification run ID, downloads its immutable evidence artifact, verifies the run/workflow/result and exact target SHA, and passes the verified evidence file path into the package manifest:
-
-```bash
-python scripts/build_release_package.py v1.4.18 --certification-evidence docs/current/<exact-sha-certification-evidence>.md
-```
+For publication, use the workflow with `mode=publish`, `ref=refs/tags/<version>`, and the successful Production Certification workflow run ID. The workflow downloads the immutable evidence artifact and verifies the run, workflow, checksum, release version, target/checked-out SHA, repository, PASS result, and zero product-gate failures before package creation.
 
 The example next version is provisional only. It must not be tagged or published until its exact-SHA gates pass.
 
@@ -82,7 +78,7 @@ The builder rejects known secret-file names and scans packaged text for private-
  `.github/workflows/release-artifact.yml` has two distinct modes:
 
 - `prepare-only` (default for manual dispatch and automatic on tag push): checks out the exact requested ref, validates edition contracts and the single Alembic head, builds the runtime and four edition packages, verifies checksums/identity, and uploads reviewable Actions artifacts. It does **not** create a GitHub Release, tag, or release assets.
-- `publish` (explicit manual dispatch only): requires an existing `refs/tags/<version>`, exact tag/commit identity, a certification evidence path present in that tagged tree, successful preparation jobs, and a release that does not already exist. It creates a new immutable GitHub Release with `--verify-tag`; it never overwrites or clobbers an existing release.
+- `publish` (explicit manual dispatch only): requires an existing `refs/tags/<version>`, exact tag/commit identity, a successful exact-SHA Production Certification workflow run ID and matching immutable evidence artifact, successful package checks, and a release that does not already exist. It creates a new immutable GitHub Release with `--verify-tag`; it never overwrites or clobbers an existing release.
 
 A tag push is intentionally prepare-only. Publication requires a separate explicit dispatch after review. The publish input is a successful Production Certification workflow run ID; the workflow downloads the named evidence artifact, verifies its checksum and exact `release_version`, `target_sha`, `checked_out_sha`, run ID, repository, PASS result and zero product-gate failures. It does not trust a caller-supplied arbitrary file path.
 
@@ -107,7 +103,7 @@ This evidence is release-system evidence only. It does not by itself certify an 
 - [x] Separate prepare-only and explicit publish workflow modes.
 - [x] Real release-system evidence retained for v1.2.0.
 
-## Stage 5 workflow safety boundary\n\n- Top-level workflow permission is read-only; only the publish job receives `contents: write`.\n- Publish requires explicit `workflow_dispatch`, an existing exact version tag, and a successful exact-SHA Production Certification run ID in the tagged commit.\n- Publish refuses to proceed if the GitHub Release already exists; asset clobbering is not permitted.\n- An untagged preparation manifest records no source tag; the edition manifest separately records the package version and actual source tag.\n\n## Next artifact work
+## Stage 5 workflow safety boundary\n\n- Top-level workflow permission is read-only; only the publish job receives `contents: write`.\n- Publish requires explicit `workflow_dispatch`, an existing exact version tag, and a successful exact-SHA Production Certification run ID whose immutable artifact matches the tagged commit.\n- Publish refuses to proceed if the GitHub Release already exists; asset clobbering is not permitted.\n- An untagged preparation manifest records no source tag; the edition manifest separately records the package version and actual source tag.\n\n## Next artifact work
 
 Future release/package changes must preserve the distinction between:
 
