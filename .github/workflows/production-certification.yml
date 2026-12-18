@@ -61,7 +61,7 @@ jobs:
       - name: Checkout exact certification SHA
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.target_sha || github.sha }}
+          ref: ${{ env.TARGET_SHA }}
           fetch-depth: 0
 
       - name: Assert certification identity
