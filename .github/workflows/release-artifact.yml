@@ -291,6 +291,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd dist/release && sha256sum -c SHA256SUMS)
+          (cd dist/release/certification-evidence && sha256sum -c certification-evidence.json.sha256)
           python - <<'PY'
           import json, os
           from pathlib import Path
@@ -328,7 +329,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$VERSION" >/dev/null 2>&1; then
+          existing_releases="$(gh release list --limit 1000 --json tagName)"
+          if jq -e --arg version "$VERSION" 'any(.[]; .tagName == $version)' <<< "$existing_releases" >/dev/null; then
             echo "Release $VERSION already exists; refusing to overwrite or clobber assets"
             exit 1
           fi
