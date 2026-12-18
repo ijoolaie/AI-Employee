@@ -4,9 +4,10 @@ Repository: ijoolaie/AI-Employee
 Verified origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
 Active tracker: https://github.com/ijoolaie/AI-Employee/issues/1350 (OPEN)
 Stage 3 branch: chore/arm64-stage3-core-feature-tests-20261218
-Stage 3 HEAD: 017a3f92b4badbbb7fbca875a0cc259397bcb17d
+CI-tested source/test SHA: 017a3f92b4badbbb7fbca875a0cc259397bcb17d
 Worktree: .worktrees/stage3-core-feature-tests-20261218
 CI evidence: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (SUCCESS)
+Documentation checkpoint commit: 8b3f9555899708295b891f9c7253fd6f14c0123a
 
 ## Stage sequence status
 
@@ -31,7 +32,7 @@ CI evidence: https://github.com/ijoolaie/AI-Employee/actions/runs/50318124472 (S
 
 ## Git and environment safety
 
-- Stage 3 branch is 16 commits ahead of origin/main and 0 behind. It is pushed to origin but has not been merged or opened as a PR.
+- Stage 3 branch is based on origin/main at ff9c6b128acbc2cffaedcf9195820d15dcfe5106; it is pushed to origin but has not been merged or opened as a PR.
 - origin/main remains at ff9c6b128acbc2cffaedcf9195820d15dcfe5106.
 - All PostgreSQL test databases were disposable CI services. No Staging/Production PostgreSQL or Redis was accessed; no deployment or release occurred.
 - The pre-existing dirty root checkout D:\Work\project\AI-Employee was preserved. Stage 3 used a separate worktree under the project root.

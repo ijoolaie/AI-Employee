@@ -1,7 +1,7 @@
 # Current priorities - verified 2026-12-18
 
 Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
-Current isolated verification branch: chore/arm64-stage3-core-feature-tests-20261218 at 017a3f92b4badbbb7fbca875a0cc259397bcb17d.
+Stage 3 CI-tested source/test SHA: 017a3f92b4badbbb7fbca875a0cc259397bcb17d; documentation checkpoint commit: 8b3f9555899708295b891f9c7253fd6f14c0123a on the same unmerged branch.
 Stage 3 core-feature CI: run 50318124472 SUCCESS (2,103 backend passed; 150 frontend contract passed; 93 frontend unit passed; 12 Playwright passed; lint/build/migrations passed).
 
 1. Stage 1 ARM64 compatibility proof: COMPLETE.
