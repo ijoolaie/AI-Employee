@@ -3,8 +3,8 @@
 ## Status
 
 **Contract status:** Active template/specification  
-**Current certified release example:** `v1.2.0`  
-**Release truth:** `docs/current/39_RELEASE_TRUTH_V1.2.0.md`
+**Latest published certified release:** `v1.4.17`  
+**Release truth:** `docs/releases/RELEASE_TRUTH_LEDGER.md`
 
 ## Purpose
 
@@ -12,22 +12,28 @@ A release package is built from one immutable Git commit/tag and contains only a
 
 ## Build
 
-For a tagged release:
+For an untagged preparation build, use a provisional version label. The manifest records `source_tag: null` so a version label is never misrepresented as an existing Git tag:
 
 ```bash
-python scripts/build_release_package.py v1.2.0
+python scripts/build_release_package.py v1.4.18
 ```
 
-The version above is the current certified-release example, not a hard-coded future release requirement.
+For a published release, build from the exact immutable tag and pass the exact-SHA certification evidence path:
+
+```bash
+python scripts/build_release_package.py v1.4.18 --certification-evidence docs/current/<exact-sha-certification-evidence>.md
+```
+
+The example next version is provisional only. It must not be tagged or published until its exact-SHA gates pass.
 
 The command verifies that the repository has exactly one authoritative Alembic migration head and records:
 
 - release version;
 - exact source commit SHA;
-- source tag;
+- actual source tag (null for untagged prepare-only builds);
 - source commit timestamp;
 - Alembic migration head;
-- certification-evidence reference;
+- certification-evidence reference (null for prepare-only unless supplied);
 - approved runtime allowlist;
 - packaged file inventory.
 
@@ -73,11 +79,16 @@ The builder rejects known secret-file names and scans packaged text for private-
 
 ## CI release gate
 
-`.github/workflows/release-artifact.yml` runs for a `v*` tag or explicit manual dispatch. It checks out the exact release revision, resolves the Alembic head, builds the package, verifies checksums, and uploads retained Actions artifacts.
+ `.github/workflows/release-artifact.yml` has two distinct modes:
+
+- `prepare-only` (default for manual dispatch and automatic on tag push): checks out the exact requested ref, validates edition contracts and the single Alembic head, builds the runtime and four edition packages, verifies checksums/identity, and uploads reviewable Actions artifacts. It does **not** create a GitHub Release, tag, or release assets.
+- `publish` (explicit manual dispatch only): requires an existing `refs/tags/<version>`, exact tag/commit identity, a certification evidence path present in that tagged tree, successful preparation jobs, and a release that does not already exist. It creates a new immutable GitHub Release with `--verify-tag`; it never overwrites or clobbers an existing release.
+
+A tag push is intentionally prepare-only. Publication requires a separate explicit dispatch after review.
 
 ## Current evidence
 
-The current certified controlled release is **v1.2.0**:
+Historical release-system example — **v1.2.0** (not the current release):
 
 - Release workflow run: `32738347495`
 - Runtime artifact: `ai-employee-v1.2.0-runtime`
@@ -93,10 +104,10 @@ This evidence is release-system evidence only. It does not by itself certify an 
 - [x] Release artifact checksum generated.
 - [x] Deterministic archive metadata.
 - [x] Secret-file exclusion and content scan.
-- [x] CI workflow for tag/manual release packaging.
+- [x] Separate prepare-only and explicit publish workflow modes.
 - [x] Real release-system evidence retained for v1.2.0.
 
-## Next artifact work
+## Stage 5 workflow safety boundary\n\n- Top-level workflow permission is read-only; only the publish job receives `contents: write`.\n- Publish requires explicit `workflow_dispatch`, an existing exact version tag, and a non-empty certification evidence path in the tagged commit.\n- Publish refuses to proceed if the GitHub Release already exists; asset clobbering is not permitted.\n- An untagged preparation manifest records no source tag; the edition manifest separately records the package version and actual source tag.\n\n## Next artifact work
 
 Future release/package changes must preserve the distinction between:
 
