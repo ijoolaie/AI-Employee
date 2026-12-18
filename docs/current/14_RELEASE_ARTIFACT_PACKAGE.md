@@ -75,7 +75,7 @@ The builder rejects known secret-file names and scans packaged text for private-
 
 ## CI release gate
 
- `.github/workflows/release-artifact.yml` has two distinct modes:
+`.github/workflows/release-artifact.yml` has two distinct modes:
 
 - `prepare-only` (default for manual dispatch and automatic on tag push): checks out the exact requested ref, validates edition contracts and the single Alembic head, builds the runtime and four edition packages, verifies checksums/identity, and uploads reviewable Actions artifacts. It does **not** create a GitHub Release, tag, or release assets.
 - `publish` (explicit manual dispatch only): requires an existing `refs/tags/<version>`, exact tag/commit identity, a successful exact-SHA Production Certification workflow run ID and matching immutable evidence artifact, successful package checks, and a release that does not already exist. It creates a new immutable GitHub Release with `--verify-tag`; it never overwrites or clobbers an existing release.
