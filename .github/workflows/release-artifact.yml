@@ -55,6 +55,7 @@ jobs:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_REF: ${{ inputs.ref }}
+          INPUT_CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
@@ -72,7 +73,7 @@ jobs:
           if [[ "$mode" == "publish" ]]; then
             [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || { echo "Publish is allowed only by explicit workflow_dispatch"; exit 1; }
             [[ "$release_ref" == "refs/tags/$version" ]] || { echo "Publish requires exact ref refs/tags/$version"; exit 1; }
-            [[ -n "${{ inputs.certification_evidence }}" ]] || { echo "Publish requires a certification evidence path"; exit 1; }
+            [[ -n "$INPUT_CERTIFICATION_EVIDENCE" ]] || { echo "Publish requires a certification evidence path"; exit 1; }
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
