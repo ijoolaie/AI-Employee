@@ -1,0 +1,107 @@
+name: ARM64 Stage 1 Native Compatibility v2
+
+on:
+  push:
+    branches:
+      - chore/arm64-stage1-native-proof-v2-20261218
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-stage1-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Prove native ARM64 host
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "aarch64"
+          python3 -c "import platform; assert platform.machine().lower() in {'aarch64','arm64'}"
+          node -e "if (process.arch !== 'arm64') process.exit(1)"
+          docker info --format '{{.Architecture}}'
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install backend dependencies on ARM64
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+
+      - name: Start PostgreSQL and Redis
+        run: |
+          set -euo pipefail
+          docker compose up -d postgres redis
+          for i in {1..40}; do
+            if docker compose exec -T postgres pg_isready -U aiep -d aiep >/dev/null 2>&1 && docker compose exec -T redis redis-cli ping >/dev/null 2>&1; then exit 0; fi
+            sleep 3
+          done
+          docker compose logs postgres redis
+          exit 1
+
+      - name: Backend compile and tests
+        working-directory: backend
+        run: |
+          python -m compileall -q app
+          pytest -q -m 'not requires_ocr'
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies on ARM64
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify native frontend modules
+        working-directory: frontend
+        run: |
+          node - <<'JS'
+          const sharp = require('sharp');
+          const swc = require('@next/swc');
+          console.log('Sharp versions:', sharp.versions);
+          console.log('SWC loaded:', Boolean(swc));
+          JS
+
+      - name: Frontend contract and unit tests
+        working-directory: frontend
+        run: |
+          npm test
+          npm run test:unit -- --run
+
+      - name: Frontend production build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Build ARM64 API image
+        run: docker buildx build --platform linux/arm64 --load -f backend/Dockerfile -t ai-employee-api:arm64-stage1 .
+
+      - name: Verify API image and OCR runtime
+        run: |
+          test "$(docker image inspect ai-employee-api:arm64-stage1 --format '{{.Architecture}}')" = "arm64"
+          docker run --rm --entrypoint sh ai-employee-api:arm64-stage1 -lc 'command -v tesseract && tesseract --version && tesseract --list-langs | grep -qx fas && command -v pdftoppm'
+
+      - name: Build ARM64 frontend image
+        run: docker buildx build --platform linux/arm64 --load -f frontend/Dockerfile -t ai-employee-frontend:arm64-stage1 .
+
+      - name: Verify frontend image and runtime
+        run: |
+          test "$(docker image inspect ai-employee-frontend:arm64-stage1 --format '{{.Architecture}}')" = "arm64"
+          docker run --rm --entrypoint node ai-employee-frontend:arm64-stage1 --version
