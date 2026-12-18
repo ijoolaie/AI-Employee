@@ -48,6 +48,7 @@ jobs:
           POSTGRES_DB: aiep
         ports:
           - 5432:5432
+          - 15436:5432
         options: >-
           --health-cmd "pg_isready -U aiep -d aiep"
           --health-interval 5s
@@ -68,6 +69,7 @@ jobs:
       SUPPORT_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/support_test
       SUPPORT_TEST_DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:5432/support_test
       COMMERCIAL_LICENSE_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/aiep_license_test
+      LIFECYCLE_TEST_DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
       REDIS_URL: redis://localhost:6379/0
       CELERY_BROKER_URL: redis://localhost:6379/1
       CELERY_RESULT_BACKEND: redis://localhost:6379/2
@@ -197,6 +199,18 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/aiep_license_test
           DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:5432/aiep_license_test
+          PGOPTIONS: '-c lock_timeout=30s -c statement_timeout=5min'
+        run: alembic upgrade head
+      - name: Provision isolated Vendor lifecycle regression database
+        env:
+          PGPASSWORD: aiep
+        run: |
+          psql "postgresql://aiep:aiep@localhost:5432/aiep" -v ON_ERROR_STOP=1 -c "CREATE DATABASE ai_employee_lifecycle_test OWNER aiep;"
+      - name: Migrate isolated Vendor lifecycle regression database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
+          DATABASE_URL_SYNC: postgresql+psycopg2://aiep:aiep@localhost:15436/ai_employee_lifecycle_test
           PGOPTIONS: '-c lock_timeout=30s -c statement_timeout=5min'
         run: alembic upgrade head
 
