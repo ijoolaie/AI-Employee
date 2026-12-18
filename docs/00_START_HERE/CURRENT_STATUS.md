@@ -1,4 +1,4 @@
-# Stage 5 release preparation checkpoint — preflight NO-GO (2026-12-18)
+# Stage 5 release preparation — workflow implementation checkpoint (2026-12-18)
 
 Repository: ijoolaie/AI-Employee
 Preparation branch: `chore/arm64-stage5-release-preparation-20261218`
@@ -8,7 +8,9 @@ Current main: `ff9c6b128acbc2cffaedcf9195820d15dcfe5106` (unchanged)
 Latest published release: `v1.4.17` / `b403c0dcdea579e017738a6fdea138c2b1a2999c`
 Stage 5 record: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`
 
-Stage 5 has started. The release-preparation audit is recorded, but the candidate is NO-GO: Stage 3/4 are still unmerged; exact-candidate Production Certification has not run; Issue #1350 product acceptance gates remain open; security-alert details need fresh review. The current release workflow's manual dispatch publishes a GitHub Release, so it was not invoked. No tag, release, artifact, merge or deployment was created. Stage 6 remains NOT STARTED and separately gated.
+The release workflow now has two separate modes. `prepare-only` builds and verifies runtime + four edition packages and uploads review artifacts without creating a tag or GitHub Release; tag pushes also run prepare-only. `publish` is manual-only and requires an existing exact version tag plus a successful Production Certification run ID whose immutable artifact checksum and exact SHA/release identity are verified. Only the publish job receives `contents: write`; existing releases are never clobbered. Runtime/edition manifests distinguish provisional version labels from actual Git tags.
+
+Code and documentation are committed on the isolated preparation branch. **Runtime verification is NOT RUN** because the available GitHub connector does not expose workflow dispatch; neither prepare-only package generation nor publish has been executed. Stage 5 remains BLOCKED pending exact-candidate certification, Stage 3/4 review/merge decision, Issue #1350 acceptance, fresh security-alert review, and successful prepare-only artifact verification. No tag, release, artifact, merge or deployment was created. Stage 6 remains NOT STARTED and separately gated.
 
 ---
 
