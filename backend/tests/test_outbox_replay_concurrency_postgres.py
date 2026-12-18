@@ -32,11 +32,11 @@ def _dedicated_test_database_url() -> str | None:
         parsed.drivername != "postgresql+asyncpg"
         or parsed.username not in {"support_test_user", "aiep"}
         or parsed.host not in {"127.0.0.1", "localhost"}
-        or parsed.port not in {5432, 15433, 15435}
+        or parsed.port not in {5432, 15433, 15435, 15436}
         or parsed.database not in {"support_test", "ai_employee_lifecycle_test"}
         or not parsed.password
     ):
-        raise RuntimeError("URL must target the dedicated local support_test database; refusing to run.")
+        raise RuntimeError("URL must target a dedicated local support_test or lifecycle test database; refusing to run.")
     return url
 
 
