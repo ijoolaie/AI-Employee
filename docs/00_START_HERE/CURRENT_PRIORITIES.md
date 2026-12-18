@@ -1,3 +1,17 @@
+# Stage 5 priority — release candidate admission (verified 2026-12-18)
+
+1. Keep proposed next version `v1.4.18` provisional; latest published release remains `v1.4.17`.
+2. Resolve the Stage 3/4 merge/review boundary before selecting an immutable candidate SHA.
+3. Close or explicitly disposition Issue #1350's human portal UX and audit/migration acceptance gates.
+4. Re-read and disposition current default-branch security alerts.
+5. Run dedicated Production Certification against the exact candidate SHA.
+6. Build and verify runtime + four edition packages, manifest, migration head, checksums, secret exclusion and release notes from that same SHA.
+7. Obtain separate explicit authorization before tag/release publication. Stage 6 deployment remains separately gated.
+
+Stage 5 audit result: NO-GO / BLOCKED. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+
+---
+
 # Current priorities - verified 2026-12-18
 
 Current origin/main: ff9c6b128acbc2cffaedcf9195820d15dcfe5106
@@ -9,7 +23,7 @@ Stage 4 full CI: run 50322821540 SUCCESS; 10 distinct stability gates passed, wi
 2. Stage 2 ARM64 production-like integration: COMPLETE.
 3. Stage 3 core-feature tests: COMPLETE on isolated branch; not merged to main.
 4. Stage 4 extended stability: COMPLETE on isolated branch; not merged to main.
-5. Stage 5 release preparation: NOT STARTED; wait for explicit user authorization.
+5. Stage 5 release preparation: IN PROGRESS; preflight audit recorded, candidate NO-GO pending exact-SHA certification and admission blockers.
 6. Stage 6 real deployment: NOT STARTED.
 7. Stage 7 final handoff: NOT STARTED.
 
