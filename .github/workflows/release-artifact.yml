@@ -22,8 +22,8 @@ on:
         description: 'Exact branch, tag, or commit SHA to package; publish requires refs/tags/<version>'
         required: true
         type: string
-      certification_evidence:
-        description: 'Repository path to exact-SHA Production Certification evidence (required for publish)'
+      certification_run_id:
+        description: 'Successful Production Certification workflow run ID for this exact SHA (required for publish)'
         required: false
         type: string
 
@@ -46,7 +46,7 @@ jobs:
       mode: ${{ steps.release.outputs.mode }}
       version: ${{ steps.release.outputs.version }}
       release_ref: ${{ steps.release.outputs.release_ref }}
-      commit_sha: ${{ steps.identity.outputs.commit_sha }}
+      commit_sha: ${{ steps.identity.outputs.commit_sha }}\n      certification_run_id: ${{ steps.release.outputs.certification_run_id }}
     steps:
       - name: Determine release mode, version and exact ref
         id: release
@@ -54,7 +54,7 @@ jobs:
         env:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_REF: ${{ inputs.ref }}
+          INPUT_REF: ${{ inputs.ref }}\n          INPUT_CERTIFICATION_RUN_ID: ${{ inputs.certification_run_id }}
           INPUT_CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
         run: |
           set -euo pipefail
@@ -73,11 +73,11 @@ jobs:
           if [[ "$mode" == "publish" ]]; then
             [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || { echo "Publish is allowed only by explicit workflow_dispatch"; exit 1; }
             [[ "$release_ref" == "refs/tags/$version" ]] || { echo "Publish requires exact ref refs/tags/$version"; exit 1; }
-            [[ -n "$INPUT_CERTIFICATION_EVIDENCE" ]] || { echo "Publish requires a certification evidence path"; exit 1; }
+            [[ "$INPUT_CERTIFICATION_RUN_ID" =~ ^[0-9]+$ ]] || { echo "Publish requires a numeric Production Certification run ID"; exit 1; }
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "release_ref=$release_ref" >> "$GITHUB_OUTPUT"
+          echo "release_ref=$release_ref" >> "$GITHUB_OUTPUT"\n          echo "certification_run_id=$INPUT_CERTIFICATION_RUN_ID" >> "$GITHUB_OUTPUT"
 
       - name: Checkout exact release ref
         uses: actions/checkout@v7
@@ -108,6 +108,48 @@ jobs:
           fi
           echo "commit_sha=$checked_out_sha" >> "$GITHUB_OUTPUT"
 
+      - name: Download and verify exact-SHA Production Certification evidence
+        if: steps.release.outputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CERTIFICATION_RUN_ID: ${{ steps.release.outputs.certification_run_id }}
+          VERSION: ${{ steps.release.outputs.version }}
+          EXPECTED_SHA: ${{ steps.identity.outputs.commit_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_meta="$(gh run view "$CERTIFICATION_RUN_ID" --json conclusion,workflowName)"
+          workflow_name="$(jq -r '.workflowName' <<< "$run_meta")"
+          conclusion="$(jq -r '.conclusion' <<< "$run_meta")"
+          [[ "$workflow_name" == "Production Certification" ]] || { echo "Run is not the Production Certification workflow"; exit 1; }
+          [[ "$conclusion" == "success" ]] || { echo "Certification run conclusion is not success: $conclusion"; exit 1; }
+          artifact_name="production-certification-evidence-$VERSION-$EXPECTED_SHA"
+          mkdir -p certification-evidence
+          gh run download "$CERTIFICATION_RUN_ID" --name "$artifact_name" --dir certification-evidence
+          cd certification-evidence
+          sha256sum -c certification-evidence.json.sha256
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          evidence = json.loads(Path("certification-evidence.json").read_text(encoding="utf-8"))
+          expected = {
+              "evidence_type": "production-certification",
+              "release_version": os.environ["VERSION"],
+              "target_sha": os.environ["EXPECTED_SHA"],
+              "checked_out_sha": os.environ["EXPECTED_SHA"],
+              "workflow_run_id": os.environ["CERTIFICATION_RUN_ID"],
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "product_gate_failures": 0,
+              "certification_result": "PASS",
+              "production_deployment_claimed": False,
+          }
+          mismatches = {key: (evidence.get(key), value) for key, value in expected.items() if evidence.get(key) != value}
+          if mismatches:
+              raise SystemExit(f"Certification evidence mismatch: {mismatches}")
+          print("EXACT_SHA_PRODUCTION_CERTIFICATION=PASS")
+          PY
+          cd "$GITHUB_WORKSPACE"
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -123,15 +165,20 @@ jobs:
         run: python -m pytest backend/tests/test_phase6_edition_profiles.py -q
 
       - name: Build immutable runtime package
-        env:
-          CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
+        if: steps.release.outputs.mode == 'prepare-only' || steps.release.outputs.mode == 'publish'
         run: |
           set -euo pipefail
           args=("${{ steps.release.outputs.version }}")
-          if [[ -n "$CERTIFICATION_EVIDENCE" ]]; then
-            args+=(--certification-evidence "$CERTIFICATION_EVIDENCE")
+          if [[ "${{ steps.release.outputs.mode }}" == "publish" ]]; then
+            args+=(--certification-evidence "certification-evidence/certification-evidence.json")
           fi
           python scripts/build_release_package.py "${args[@]}"
+
+      - name: Include exact-SHA certification evidence in review bundle
+        if: steps.release.outputs.mode == 'publish'
+        run: |
+          mkdir -p dist/release/certification-evidence
+          cp certification-evidence/certification-evidence.json certification-evidence/certification-evidence.json.sha256 dist/release/certification-evidence/
 
       - name: Generate release notes from exact release ref
         shell: bash
