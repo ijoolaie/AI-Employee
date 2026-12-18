@@ -1,14 +1,15 @@
 # Stage 5 priority — release candidate admission (verified 2026-12-18)
 
 1. Keep proposed next version `v1.4.18` provisional; latest published release remains `v1.4.17`.
-2. Resolve the Stage 3/4 merge/review boundary before selecting an immutable candidate SHA.
+2. Resolve the Stage 3/4 review/merge boundary before selecting the immutable candidate SHA.
 3. Close or explicitly disposition Issue #1350's human portal UX and audit/migration acceptance gates.
 4. Re-read and disposition current default-branch security alerts.
-5. Run dedicated Production Certification against the exact candidate SHA.
-6. Build and verify runtime + four edition packages, manifest, migration head, checksums, secret exclusion and release notes from that same SHA.
-7. Obtain separate explicit authorization before tag/release publication. Stage 6 deployment remains separately gated.
+5. Run Production Certification on the exact candidate SHA and retain the successful evidence artifact/run ID.
+6. Dispatch `prepare-only` on that exact SHA; verify runtime + four edition packages, manifests, single migration head, checksums, secret exclusion, and certification evidence.
+7. Review release notes/manifest and obtain separate explicit authorization before tag and publish. Stage 6 deployment remains separately gated.
 
-Stage 5 audit result: NO-GO / BLOCKED. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+Stage 5 implementation: separate `prepare-only` and explicit manual `publish` modes are committed on `chore/arm64-stage5-release-preparation-20261218`. Workflow runtime verification remains NOT RUN because workflow dispatch is not exposed by the available connector. Candidate admission remains NO-GO pending the gates above. Details: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
+
 
 ---
 
