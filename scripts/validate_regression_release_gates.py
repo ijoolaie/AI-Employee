@@ -25,6 +25,8 @@ def main() -> None:
         "Validate Alembic graph traversal",
         "Backend tests",
         "Production build",
+        "Build and verify untagged prepare-only release packages",
+        "PREPARE_ONLY_PACKAGE_SMOKE=PASS",
     )
     require(
         ".github/workflows/release-artifact.yml",
