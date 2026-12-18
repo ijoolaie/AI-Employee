@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Prepare and upload review artifacts, or publish a certified tagged release'
+        description: 'Build review artifacts or publish an already certified immutable tag'
         required: true
         type: choice
         options:
@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-artifact-${{ github.ref }}
@@ -46,7 +47,8 @@ jobs:
       mode: ${{ steps.release.outputs.mode }}
       version: ${{ steps.release.outputs.version }}
       release_ref: ${{ steps.release.outputs.release_ref }}
-      commit_sha: ${{ steps.identity.outputs.commit_sha }}\n      certification_run_id: ${{ steps.release.outputs.certification_run_id }}
+      commit_sha: ${{ steps.identity.outputs.commit_sha }}
+      certification_run_id: ${{ steps.release.outputs.certification_run_id }}
     steps:
       - name: Determine release mode, version and exact ref
         id: release
@@ -54,8 +56,8 @@ jobs:
         env:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_REF: ${{ inputs.ref }}\n          INPUT_CERTIFICATION_RUN_ID: ${{ inputs.certification_run_id }}
-          INPUT_CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_CERTIFICATION_RUN_ID: ${{ inputs.certification_run_id }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
@@ -77,7 +79,8 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "release_ref=$release_ref" >> "$GITHUB_OUTPUT"\n          echo "certification_run_id=$INPUT_CERTIFICATION_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "release_ref=$release_ref" >> "$GITHUB_OUTPUT"
+          echo "certification_run_id=$INPUT_CERTIFICATION_RUN_ID" >> "$GITHUB_OUTPUT"
 
       - name: Checkout exact release ref
         uses: actions/checkout@v7
@@ -86,14 +89,13 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Verify checked-out commit identity and certification reference
+      - name: Verify checked-out commit and tag identity
         id: identity
         shell: bash
         env:
           MODE: ${{ steps.release.outputs.mode }}
           VERSION: ${{ steps.release.outputs.version }}
           RELEASE_REF: ${{ steps.release.outputs.release_ref }}
-          CERTIFICATION_EVIDENCE: ${{ inputs.certification_evidence }}
         run: |
           set -euo pipefail
           checked_out_sha="$(git rev-parse HEAD)"
@@ -104,7 +106,6 @@ jobs:
           if [[ "$MODE" == "publish" ]]; then
             tag_sha="$(git rev-parse "refs/tags/$VERSION^{commit}")"
             [[ "$tag_sha" == "$checked_out_sha" ]] || { echo "Tag does not resolve to checked-out candidate SHA"; exit 1; }
-            [[ -f "$CERTIFICATION_EVIDENCE" ]] || { echo "Certification evidence file not found: $CERTIFICATION_EVIDENCE"; exit 1; }
           fi
           echo "commit_sha=$checked_out_sha" >> "$GITHUB_OUTPUT"
 
@@ -126,12 +127,14 @@ jobs:
           artifact_name="production-certification-evidence-$VERSION-$EXPECTED_SHA"
           mkdir -p certification-evidence
           gh run download "$CERTIFICATION_RUN_ID" --name "$artifact_name" --dir certification-evidence
-          cd certification-evidence
-          sha256sum -c certification-evidence.json.sha256
+          (
+            cd certification-evidence
+            sha256sum -c certification-evidence.json.sha256
+          )
           python - <<'PY'
           import json, os
           from pathlib import Path
-          evidence = json.loads(Path("certification-evidence.json").read_text(encoding="utf-8"))
+          evidence = json.loads(Path("certification-evidence/certification-evidence.json").read_text(encoding="utf-8"))
           expected = {
               "evidence_type": "production-certification",
               "release_version": os.environ["VERSION"],
@@ -148,7 +151,6 @@ jobs:
               raise SystemExit(f"Certification evidence mismatch: {mismatches}")
           print("EXACT_SHA_PRODUCTION_CERTIFICATION=PASS")
           PY
-          cd "$GITHUB_WORKSPACE"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -165,7 +167,6 @@ jobs:
         run: python -m pytest backend/tests/test_phase6_edition_profiles.py -q
 
       - name: Build immutable runtime package
-        if: steps.release.outputs.mode == 'prepare-only' || steps.release.outputs.mode == 'publish'
         run: |
           set -euo pipefail
           args=("${{ steps.release.outputs.version }}")
@@ -181,10 +182,7 @@ jobs:
           cp certification-evidence/certification-evidence.json certification-evidence/certification-evidence.json.sha256 dist/release/certification-evidence/
 
       - name: Generate release notes from exact release ref
-        shell: bash
-        run: |
-          set -euo pipefail
-          python scripts/generate_release_notes.py "${{ steps.release.outputs.version }}"
+        run: python scripts/generate_release_notes.py "${{ steps.release.outputs.version }}"
 
       - name: Build Vendor, Self-Hosted, Reseller and Customer packages
         run: |
@@ -208,14 +206,22 @@ jobs:
           python - <<'PY'
           import json, os
           from pathlib import Path
-          manifest = json.loads((Path("dist/release") / os.environ["VERSION"] / "RELEASE-MANIFEST.json").read_text())
-          edition = json.loads((Path("dist/editions") / os.environ["VERSION"] / "EDITION-RELEASE-MANIFEST.json").read_text())
+          version = os.environ["VERSION"]
           expected = os.environ["EXPECTED_SHA"]
-          assert manifest["source_commit_sha"] == expected, manifest
-          assert edition["vendor_commit_sha"] == expected, edition
-          assert manifest["release_version"] == os.environ["VERSION"]
-          assert edition["vendor_release_version"] == os.environ["VERSION"]
-          assert edition["vendor_release_tag"] == manifest["source_tag"]
+          runtime = json.loads((Path("dist/release") / version / "RELEASE-MANIFEST.json").read_text())
+          editions = json.loads((Path("dist/editions") / version / "EDITION-RELEASE-MANIFEST.json").read_text())
+          assert runtime["source_commit_sha"] == expected, runtime
+          assert editions["vendor_commit_sha"] == expected, editions
+          assert runtime["release_version"] == version
+          assert editions["vendor_release_version"] == version
+          assert editions["vendor_release_tag"] == runtime["source_tag"]
+          evidence_path = Path("dist/release/certification-evidence/certification-evidence.json")
+          if evidence_path.exists():
+              evidence = json.loads(evidence_path.read_text())
+              assert evidence["target_sha"] == expected
+              assert evidence["checked_out_sha"] == expected
+              assert evidence["release_version"] == version
+              assert evidence["certification_result"] == "PASS"
           print(f"PREPARED_ARTIFACT_IDENTITY=PASS sha={expected}")
           PY
 
@@ -277,10 +283,11 @@ jobs:
           name: ai-employee-${{ needs.prepare.outputs.version }}-editions
           path: dist/editions/${{ needs.prepare.outputs.version }}
 
-      - name: Verify prepared artifacts before publication
+      - name: Verify prepared artifacts and certification before publication
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           EXPECTED_SHA: ${{ needs.prepare.outputs.commit_sha }}
+          CERTIFICATION_RUN_ID: ${{ needs.prepare.outputs.certification_run_id }}
         run: |
           set -euo pipefail
           (cd dist/release && sha256sum -c SHA256SUMS)
@@ -291,11 +298,23 @@ jobs:
           expected = os.environ["EXPECTED_SHA"]
           runtime = json.loads((Path("dist/release") / version / "RELEASE-MANIFEST.json").read_text())
           editions = json.loads((Path("dist/editions") / version / "EDITION-RELEASE-MANIFEST.json").read_text())
+          evidence_dir = Path("dist/release/certification-evidence")
+          evidence = json.loads((evidence_dir / "certification-evidence.json").read_text())
           assert runtime["source_commit_sha"] == expected, runtime
           assert runtime["source_tag"] == version, runtime
           assert editions["vendor_commit_sha"] == expected, editions
           assert editions["vendor_release_version"] == version, editions
           assert editions["vendor_release_tag"] == version, editions
+          assert evidence["target_sha"] == expected
+          assert evidence["checked_out_sha"] == expected
+          assert evidence["release_version"] == version
+          assert evidence["certification_result"] == "PASS"
+          assert evidence["product_gate_failures"] == 0
+          assert evidence["workflow_run_id"] == os.environ["CERTIFICATION_RUN_ID"]
+          assert evidence["production_deployment_claimed"] is False
+          assert evidence["repository"] == os.environ["GITHUB_REPOSITORY"]
+          assert evidence["evidence_type"] == "production-certification"
+          assert (evidence_dir / "certification-evidence.json.sha256").is_file()
           archives = list((Path("dist/editions") / version).glob("*/*.tar.gz"))
           assert len(archives) == 4, [str(p) for p in archives]
           assert (Path("dist/release") / "RELEASE_NOTES.md").is_file()
@@ -321,6 +340,8 @@ jobs:
             dist/release/*.tar.gz \
             dist/release/SHA256SUMS \
             dist/release/RELEASE_NOTES.md \
+            dist/release/certification-evidence/certification-evidence.json \
+            dist/release/certification-evidence/certification-evidence.json.sha256 \
             --title "$VERSION" \
             --notes-file "dist/release/RELEASE_NOTES.md" \
             --verify-tag
