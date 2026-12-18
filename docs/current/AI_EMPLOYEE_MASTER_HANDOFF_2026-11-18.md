@@ -7,7 +7,7 @@
 - Stage 5 report: `docs/current/STAGE5_RELEASE_PREPARATION_2026-12-18.md`.
 - Release workflow split implemented: prepare-only builds/verifies review artifacts without publishing; publish is manual-only, requires an existing exact tag and successful exact-SHA Production Certification run/artifact, and refuses release overwrite.
 - Runtime/edition manifests now separate release version from actual source tag; untagged preparation artifacts correctly record a null source tag.
-- Workflow runtime verification is NOT RUN because the available GitHub connector does not expose workflow dispatch. No tag, release, artifact, merge, or deployment was created.
+- Draft PR #1524 is open, marked DO NOT MERGE. All 25 triggered workflows passed on exact source/workflow SHA `353888bbaffc094732ed0a42b8028994181e6d35` (CI run 50349275888); release-contract validation passed. Release workflow runtime verification remains NOT RUN because workflow dispatch is unavailable. No tag, release, release artifact, merge, or deployment was created.
 - Stage 5 remains BLOCKED pending exact-SHA certification, Stage 3/4 review/merge decision, Issue #1350 acceptance, fresh security review, and successful prepare-only artifact verification.
 - Stage 6 deployment: NOT STARTED; requires separate explicit authorization.
 
