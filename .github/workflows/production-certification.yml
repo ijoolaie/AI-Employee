@@ -18,6 +18,15 @@ on:
         description: 'Release identity, for example v1.4.0'
         required: true
         type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/production-certification.yml'
+      - '.github/workflows/release-artifact.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'scripts/**'
+      - 'docker-compose*.yml'
 
 concurrency:
   group: production-certification-${{ inputs.target_sha || github.sha }}
@@ -25,11 +34,12 @@ concurrency:
 
 jobs:
   certification:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'chore/arm64-stage5-release-preparation-20261218' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      TARGET_SHA: ${{ inputs.target_sha || github.sha }}
-      RELEASE_VERSION: ${{ inputs.release_version || github.ref_name }}
+      TARGET_SHA: ${{ inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+      RELEASE_VERSION: ${{ inputs.release_version || (github.event_name == 'pull_request' && 'v1.4.18') || github.ref_name }}
       DATABASE_URL: postgresql+asyncpg://aiep:aiep@localhost:5432/aiep
       DATABASE_URL_SYNC: postgresql://aiep:aiep@localhost:5432/aiep
       REDIS_URL: redis://localhost:6379/0
