@@ -33,8 +33,16 @@ def main() -> None:
         "prepare-only",
         "publish",
         "Checkout exact release ref",
-        "Verify checked-out commit identity and certification reference",
+        "Verify checked-out commit and tag identity",
+        "Download and verify exact-SHA Production Certification evidence",
+        "gh run view",
+        "gh run download",
+        "certification_run_id",
         "contents: write",
+        "Publish is allowed only by explicit workflow_dispatch",
+        "Publish requires exact ref refs/tags/$version",
+        "refuses to overwrite or clobber",
+        "EXACT_SHA_PRODUCTION_CERTIFICATION=PASS",
         "gh release create",
         "--verify-tag",
         "ref:",
@@ -43,6 +51,7 @@ def main() -> None:
         "if-no-files-found: error",
         "source_tag",
         "vendor_release_version",
+        "certification-evidence.json.sha256",
     )
     workflow = (ROOT / ".github/workflows/release-artifact.yml").read_text(encoding="utf-8")
     if "--clobber" in workflow:
@@ -58,6 +67,8 @@ def main() -> None:
         "commit_sha",
         "source_tag = _source_tag()",
         '"release_version": release_version',
+        '"vendor_release_version": args.release_tag',
+
     )
     require(
         "scripts/validate_edition_packages.py",
