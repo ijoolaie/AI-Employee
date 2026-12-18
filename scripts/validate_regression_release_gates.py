@@ -29,14 +29,26 @@ def main() -> None:
     require(
         ".github/workflows/release-artifact.yml",
         "workflow_dispatch:",
-        "ref:",
+        "mode:",
+        "prepare-only",
+        "publish",
         "Checkout exact release ref",
-        "Verify checked-out commit identity",
-        "release_commit=$checked_out_sha",
+        "Verify checked-out commit identity and certification reference",
+        "contents: write",
+        "gh release create",
+        "--verify-tag",
+        "ref:",
         "Verify base package checksum",
         "Verify four edition packages",
         "if-no-files-found: error",
+        "source_tag",
+        "vendor_release_version",
     )
+    workflow = (ROOT / ".github/workflows/release-artifact.yml").read_text(encoding="utf-8")
+    if "--clobber" in workflow:
+        raise SystemExit("release workflow must never overwrite existing release assets")
+    if "Publish is allowed only by explicit workflow_dispatch" not in workflow:
+        raise SystemExit("release publication must require explicit manual dispatch")
 
     # Keep release validation bound to the exact source identity carried into
     # edition packages. This is a source-level contract check, not production
@@ -44,10 +56,13 @@ def main() -> None:
     require(
         "scripts/build_edition_packages.py",
         "commit_sha",
+        "source_tag = _source_tag()",
+        '"release_version": release_version',
     )
     require(
         "scripts/validate_edition_packages.py",
-        "commit_sha",
+        "vendor_release_version",
+        "source_tag",
         "checksum mismatch",
     )
 
